@@ -1,0 +1,1 @@
+import type{MetadataRoute}from"next";export default function manifest():MetadataRoute.Manifest{return{name:"VOWLY",short_name:"VOWLY",start_url:"/dashboard",display:"standalone",background_color:"#09090B",theme_color:"#09090B",icons:[]}}

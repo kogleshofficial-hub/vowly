@@ -83,7 +83,7 @@ export default function Home() {
 
               <div className="mt-4 rounded-xl border border-white/[0.06] bg-black/25 p-3.5 sm:mt-6 sm:rounded-2xl sm:p-5">
                 <div className="flex items-center justify-between text-[11px] sm:text-sm">
-                  <span className="text-zinc-400">Today's squad check-ins</span>
+                  <span className="text-zinc-400">Today&apos;s squad check-ins</span>
                   <span className="font-mono font-bold text-lime">3 <span className="text-zinc-600">/ 4</span></span>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-800"><div className="h-full w-3/4 rounded-full bg-lime shadow-[0_0_14px_rgba(163,230,53,.35)]"/></div>
@@ -92,7 +92,7 @@ export default function Home() {
                   <span>One check-in at a time</span>
                 </div>
               </div>
-              <div className="mt-3 flex items-center justify-center gap-2 text-center text-[9px] text-zinc-500 sm:mt-4 sm:text-xs"><LockKeyhole size={13}/> Your personal progress is never erased by someone else's miss.</div>
+              <div className="mt-3 flex items-center justify-center gap-2 text-center text-[9px] text-zinc-500 sm:mt-4 sm:text-xs"><LockKeyhole size={13}/> Your personal progress is never erased by someone else&apos;s miss.</div>
             </div>
             <div className="absolute -bottom-5 -left-3 hidden items-center gap-3 rounded-2xl border border-zinc-700/80 bg-[#171719] px-4 py-3 shadow-xl sm:flex lg:-left-7">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime/10 text-lime"><Zap size={17}/></div>

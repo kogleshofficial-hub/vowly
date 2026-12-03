@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
+import { BetaFeedbackSection } from "@/components/beta/BetaFeedbackSection";
+import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { DEFAULT_PREFERENCES } from "@/data/seedData";
 import { createClient } from "@/lib/supabase/server";
 import type { VowlyPreferences } from "@/types/vowly";
@@ -36,6 +38,7 @@ export default async function SettingsPage() {
         initialUsername={profileResult.data.username}
         initialPreferences={preferences}
       />
+      {BETA_FEEDBACK_ENABLED && <BetaFeedbackSection variant="settings" />}
     </div>
   );
 }

@@ -40,6 +40,22 @@ type SignedFeedItem = ProofFeedItem & {
 };
 
 
+function localDateKey(value: Date, timeZone: string): string {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  }
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+function addDaysToDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 function InstantDemoDashboard() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
@@ -172,7 +188,7 @@ export default async function DashboardPage({
 
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit").eq("user_id", user.id).maybeSingle(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone").eq("user_id", user.id).maybeSingle(),
     db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
@@ -229,14 +245,10 @@ export default async function DashboardPage({
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterdayDate = new Date();
-  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-  const yesterdayKey = yesterdayDate.toISOString().slice(0, 10);
-  const weekStartDate = new Date();
-  weekStartDate.setUTCHours(0, 0, 0, 0);
-  weekStartDate.setUTCDate(weekStartDate.getUTCDate() - 6);
-  const weekStartKey = weekStartDate.toISOString().slice(0, 10);
+  const timezone = preferences?.timezone || "UTC";
+  const today = localDateKey(new Date(), timezone);
+  const yesterdayKey = addDaysToDateKey(today, -1);
+  const weekStartKey = addDaysToDateKey(today, -6);
   const { data: rawFeed, error: feedError } = await db.rpc("get_vowly_proof_feed", {
     p_squad_id: squad?.id ?? null,
     p_public_only: false,
@@ -294,10 +306,8 @@ export default async function DashboardPage({
   const myMembership = members.find((member) => member.user_id === user.id);
   const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
   const weekTracker = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date();
-    day.setUTCHours(0, 0, 0, 0);
-    day.setUTCDate(day.getUTCDate() - (6 - index));
-    const key = day.toISOString().slice(0, 10);
+    const key = addDaysToDateKey(weekStartKey, index);
+    const day = new Date(key + "T12:00:00.000Z");
     const label = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day).slice(0, 1);
     return {
       date: key,

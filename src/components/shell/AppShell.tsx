@@ -21,7 +21,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { VowlyLogo } from "@/components/ui/VowlyLogo";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { NudgeButton } from "@/components/squad-growth";
+import { BetaFeedbackSection } from "@/components/beta/BetaFeedbackSection";
+import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
 import type { VowlyPreferences, VowlySquad } from "@/types/vowly";
 
@@ -85,24 +88,16 @@ function Avatar({
   image,
   accent,
   size = "h-9 w-9",
+  currentUser = false,
 }: {
   name: string;
   image: string | null;
   accent: string;
   size?: string;
+  currentUser?: boolean;
 }) {
-  return (
-    <span
-      className={"inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 font-bold text-ink " + size}
-      style={{ backgroundColor: accent }}
-    >
-      {image ? (
-        <img src={image} alt="" className="h-full w-full object-cover" />
-      ) : (
-        name.slice(0, 1).toUpperCase()
-      )}
-    </span>
-  );
+  const dimension = size === "h-7 w-7" ? 28 : size === "h-6 w-6" ? 24 : 36;
+  return <UserAvatar name={name} username={name} avatarUrl={image} accent={accent} size={dimension} currentUser={currentUser} />;
 }
 
 function CountdownCard({
@@ -201,13 +196,12 @@ function RightContextPanel({
   preferences,
   squad,
   topUsers,
-  currentUsername,
 }: {
   preferences: VowlyPreferences;
   squad: VowlySquad | null;
   topUsers: TopUser[];
-  currentUsername: string;
 }) {
+  const { userId, profile } = useVowlyStore();
   const [copied, setCopied] = useState(false);
 
   async function copyInvite() {
@@ -224,9 +218,9 @@ function RightContextPanel({
 
   return (
     <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
-      {preferences.show_deadline_countdown && (
+      {profile.showDeadlineCountdown && (
         <CountdownCard
-          deadlineHour={preferences.daily_deadline_hour}
+          deadlineHour={profile.deadlineHour}
           completed={Boolean(squad?.completedToday)}
         />
       )}
@@ -254,14 +248,15 @@ function RightContextPanel({
               {squad.members.slice(0, 4).map((member) => (
                 <div key={member.userId} className="flex items-center gap-2.5">
                   <Avatar
-                    name={member.username}
+                    name={member.displayName || member.username}
                     image={member.avatarUrl}
                     accent="#27272A"
                     size="h-7 w-7"
+                    currentUser={member.userId === userId}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[11px] font-semibold text-zinc-300">
-                      {member.username}
+                      {member.displayName || member.username}
                     </p>
                     <p className="truncate text-[9px] text-zinc-600">
                       {member.habitTitle}
@@ -271,7 +266,7 @@ function RightContextPanel({
                     <span className={member.verifiedToday ? "text-[8px] font-bold tracking-wider text-lime" : "text-[8px] font-bold tracking-wider text-amber"}>
                       {member.verifiedToday ? "VERIFIED" : "PENDING"}
                     </span>
-                    {!member.verifiedToday && member.username !== currentUsername && (
+                    {!member.verifiedToday && member.userId !== userId && (
                       <NudgeButton recipientId={member.userId} />
                     )}
                   </div>
@@ -327,6 +322,8 @@ function RightContextPanel({
         </Link>
       </section>
 
+      {BETA_FEEDBACK_ENABLED && <BetaFeedbackSection />}
+
       <div className="mt-auto rounded-xl border border-white/[0.06] p-3">
         <p className="text-[10px] leading-5 text-zinc-600">
           VOWLY · Prove Your Word
@@ -350,7 +347,15 @@ export function AppShell({
   const {
     notificationsOpen,
     setNotificationsOpen,
+    profile,
   } = useVowlyStore();
+  const liveUser = {
+    ...user,
+    username: profile.username || user.username,
+    displayName: profile.displayName || profile.username || user.displayName,
+    avatarUrl: profile.avatarUrl,
+    accent: profile.avatarAccent,
+  };
 
   const activeLabel = navItems.find((item) => isActive(pathname, item.href))?.label ?? "Home Feed";
 
@@ -359,6 +364,7 @@ export function AppShell({
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#09090B]/85 px-4 backdrop-blur-xl md:hidden">
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
+          <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
           <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-2.5 py-1.5 text-[10px] font-bold text-amber">
             <Flame size={11} className="mr-1 inline" />{user.currentStreak}d
           </span>
@@ -405,7 +411,7 @@ export function AppShell({
             );
           })}
         </nav>
-        <Avatar name={user.displayName} image={user.avatarUrl} accent={user.accent} />
+        <UserAvatar currentUser size={36} />
       </aside>
 
       <aside className="fixed left-0 top-0 z-30 hidden h-screen w-64 flex-col border-r border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
@@ -446,19 +452,19 @@ export function AppShell({
         </nav>
         <div className="mt-auto rounded-2xl border border-white/[0.08] bg-[#111114] p-3">
           <div className="flex items-center gap-2.5">
-            <Avatar name={user.displayName} image={user.avatarUrl} accent={user.accent} />
+            <UserAvatar currentUser size={36} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-xs font-bold">{user.displayName}</p>
-                <FounderPill username={user.username} />
+                <p className="truncate text-xs font-bold">{liveUser.displayName}</p>
+                <FounderPill username={liveUser.username} />
               </div>
-              <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{user.username}</p>
+              <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{liveUser.username}</p>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-3">
             <span className="text-[10px] text-zinc-500">Profile visibility</span>
-            <span className={preferences.profile_visibility ? "rounded-md bg-lime/10 px-2 py-1 text-[9px] font-bold text-lime" : "rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-400"}>
-              {preferences.profile_visibility ? "PUBLIC" : "PRIVATE"}
+            <span className={profile.isPublic ? "rounded-md bg-lime/10 px-2 py-1 text-[9px] font-bold text-lime" : "rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-400"}>
+              {profile.isPublic ? "PUBLIC" : "PRIVATE"}
             </span>
           </div>
         </div>
@@ -491,6 +497,12 @@ export function AppShell({
 
           {children}
 
+          {BETA_FEEDBACK_ENABLED && (pathname === "/dashboard" || pathname === "/explore") && (
+            <div className="mt-6 xl:hidden">
+              <BetaFeedbackSection />
+            </div>
+          )}
+
           <footer className="mt-10 border-t border-white/[0.06] pt-4 text-center text-[10px] text-zinc-600">
             VOWLY · Prove Your Word · Built by Koglesh R. Murugan
           </footer>
@@ -501,7 +513,6 @@ export function AppShell({
         preferences={preferences}
         squad={squad}
         topUsers={topUsers}
-        currentUsername={user.username}
       />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#09090B]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
@@ -524,7 +535,7 @@ export function AppShell({
               className={"flex flex-col items-center justify-center gap-1 text-[9px] font-semibold transition " + (active ? "text-lime" : "text-zinc-500")}
             >
               {item.href === "/profile" ? (
-                <Avatar name={user.displayName} image={user.avatarUrl} accent={user.accent} size="h-6 w-6" />
+                <UserAvatar currentUser size={24} />
               ) : (
                 <Icon size={19} />
               )}

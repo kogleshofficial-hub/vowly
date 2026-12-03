@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Compass, Eye, EyeOff, Zap } from "lucide-react";
+import { Compass, Eye, EyeOff, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Category = "Study & Exams" | "5AM Club" | "Fitness" | "Builders";

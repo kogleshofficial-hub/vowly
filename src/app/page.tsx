@@ -41,7 +41,7 @@ export default function Home() {
               Make a daily vow with 2 to 4 people. Show up, check in, and build consistency together. Support without pressure. Just follow-through.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center">
-              <a href="/auth" className="btn-primary group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl px-7 py-4 text-base shadow-[0_12px_45px_rgba(163,230,53,.15)] hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg>
+              <a href="/auth" className="btn-primary group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl px-7 py-4 text-base shadow-[0_12px_45px_rgba(163,230,53,.15)] hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg">
                 Start a Vow <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
               <span className="flex items-center justify-center gap-2 py-2 text-xs text-zinc-500 sm:justify-start sm:px-2 sm:text-sm"><LockKeyhole size={14}/> A small group. One daily promise.</span>

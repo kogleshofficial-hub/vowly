@@ -196,7 +196,7 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-md border-x border-white/[0.06] bg-[radial-gradient(ellipse_at_top,rgba(163,230,53,.08),transparent_48%),#09090B] px-5>
+    <main className="mx-auto min-h-screen max-w-md border-x border-white/[0.06] bg-[radial-gradient(ellipse_at_top,rgba(163,230,53,.08),transparent_48%),#09090B] px-5">
       <Link href="/" className="mt-7 inline-flex items-center gap-2 text-sm text-zinc-500">
         <ArrowLeft size={16} /> Back
       </Link>

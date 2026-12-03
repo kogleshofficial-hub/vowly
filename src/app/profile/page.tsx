@@ -9,8 +9,6 @@ type ProofRow = {
   image_url: string;
   proof_date: string;
   xp_earned: number;
-  ai_verified: boolean;
-  ai_verdict: string | null;
 };
 
 function dateKey(date: Date): string {
@@ -43,7 +41,7 @@ export default async function ProfilePage() {
     db.from("profiles").select("*").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-    db.from("daily_proofs").select("id,image_url,proof_date,xp_earned,ai_verified,ai_verdict").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
+    db.from("daily_proofs").select("id,image_url,proof_date,xp_earned").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
   ]);
 
   if (!profileResult.data) redirect("/auth");

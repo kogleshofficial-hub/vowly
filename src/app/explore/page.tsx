@@ -83,11 +83,7 @@ export default async function ExplorePage() {
                   <span className="font-mono text-sm font-bold text-lime">+{entry.xp_earned} XP</span>
                 </div>
               </div>
-              <p className="mt-3 text-[10px] text-zinc-600">
-                {entry.ai_assessed
-                  ? "Image relevance review completed. This does not establish that the activity occurred."
-                  : "Check-in recorded. No image relevance review was run."}
-              </p>
+              <p className="mt-3 text-[10px] text-zinc-600">Camera check-in recorded. Peer vouches are shown inside the member&apos;s squad.</p>
             </article>
           ))}
         </div>

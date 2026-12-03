@@ -67,7 +67,6 @@ export interface PublicCommunityEntry {
   proof_date: string;
   current_streak: number;
   rank_tier: string;
-  ai_assessed: boolean;
   created_at: string;
 }
 

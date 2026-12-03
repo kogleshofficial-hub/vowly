@@ -8,6 +8,7 @@ import { Camera, Flame, LockKeyhole, ShieldCheck, Trophy, Users } from "lucide-r
 import { SignOutButton } from "@/components/sign-out";
 import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
 import { ProofShareControls } from "@/components/proof-share-controls";
+import { VouchButton } from "@/components/vouch-button";
 
 type PeerProfile = { user_id: string; username: string; avatar_url: string | null; rank_tier: string };
 type ProofWithImage = DailyProof & {
@@ -73,6 +74,25 @@ export default async function DashboardPage({ searchParams }: {
       const { data: proofData } = await db.from("daily_proofs").select("*").eq("squad_id", squad.id).eq("proof_date", today);
       proofs = (proofData ?? []) as ProofWithImage[];
       mine = proofs.find((proof) => proof.user_id === user.id);
+
+      if (proofs.length > 0) {
+        const { data: vouchData } = await db.from("proof_vouches")
+          .select("proof_id,witness_id")
+          .in("proof_id", proofs.map((proof) => proof.id));
+        const vouchesByProof = new Map<string, { count: number; vouchedByMe: boolean }>();
+        for (const vouch of vouchData ?? []) {
+          const current = vouchesByProof.get(vouch.proof_id) ?? { count: 0, vouchedByMe: false };
+          current.count += 1;
+          if (vouch.witness_id === user.id) current.vouchedByMe = true;
+          vouchesByProof.set(vouch.proof_id, current);
+        }
+        proofs = proofs.map((proof) => ({
+          ...proof,
+          vouch_count: vouchesByProof.get(proof.id)?.count ?? 0,
+          vouched_by_me: vouchesByProof.get(proof.id)?.vouchedByMe ?? false
+        }));
+        mine = proofs.find((proof) => proof.user_id === user.id);
+      }
 
       // The private Storage policy unlocks other members' proof photos only after this user's same-day check-in.
       if (mine) {
@@ -175,7 +195,15 @@ export default async function DashboardPage({ searchParams }: {
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {proofs.map((proof) => <div key={proof.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-ink">
                   {proof.signedUrl ? <Image src={proof.signedUrl} alt="Private squad check-in" width={512} height={512} unoptimized className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
-                  <p className="truncate px-2 py-2 text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.username ?? "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p>
+                  <div className="space-y-2 px-2 py-2">
+                    <p className="truncate text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.username ?? "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">VERIFIED LIVE</span>
+                      {Boolean(proof.vouch_count) && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
+                    </div>
+                    {proof.captured_at && <p className="text-[9px] text-zinc-600">{new Date(proof.captured_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · SHA-256 recorded</p>}
+                    <VouchButton proofId={proof.id} initialCount={proof.vouch_count ?? 0} initiallyVouched={proof.vouched_by_me ?? false} isOwnProof={proof.user_id === user.id} />
+                  </div>
                 </div>)}
               </div>
               <div className="mt-4 border-t border-zinc-800 pt-3">

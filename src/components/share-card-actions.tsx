@@ -9,7 +9,6 @@ export type ShareCardData = {
   proofDate: string;
   currentStreak: number;
   rankTier: string;
-  aiAssessed: boolean;
 };
 
 export function ShareCardActions({ card }: { card: ShareCardData }) {
@@ -42,13 +41,11 @@ export function ShareCardActions({ card }: { card: ShareCardData }) {
 
     ctx.fillStyle = "#a3e635";
     ctx.font = "700 26px Arial";
-    ctx.fillText(card.aiAssessed ? "AI-ASSESSED CHECK-IN" : "CHECK-IN RECORDED", 104, 600);
-
+    ctx.fillText("LIVE CHECK-IN", 104, 600);
     ctx.fillStyle = "#fafafa";
     ctx.font = "900 104px Arial";
     ctx.fillText("I KEPT", 104, 760);
     ctx.fillText("MY VOW.", 104, 880);
-
     ctx.fillStyle = "#a1a1aa";
     ctx.font = "500 36px Arial";
     ctx.fillText("One small promise, kept today.", 104, 960);
@@ -69,7 +66,6 @@ export function ShareCardActions({ card }: { card: ShareCardData }) {
     ctx.fillStyle = "#a1a1aa";
     ctx.font = "500 28px Arial";
     ctx.fillText(`${card.rankTier}  ·  ${card.proofDate}`, 104, 1700);
-
     ctx.fillStyle = "#71717a";
     ctx.font = "700 22px Arial";
     ctx.fillText("KEEP THE PROMISE. TOGETHER.", 104, 1790);

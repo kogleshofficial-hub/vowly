@@ -18,6 +18,22 @@ import type {
   VowlySquadMember,
 } from "@/types/vowly";
 
+function localDateKey(value: Date, timeZone: string): string {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  }
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+function addDaysToDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 interface Props {
   children: ReactNode;
 }
@@ -79,16 +95,18 @@ export async function AuthenticatedApp({ children }: Props) {
   let leaderboardRows: LeaderboardEntry[] = [];
   let consistencyDays: { date: string; checkedIn: boolean }[] = [];
   let followThroughRate = 0;
-  const historyStart = new Date();
-  historyStart.setUTCHours(0, 0, 0, 0);
-  historyStart.setUTCDate(historyStart.getUTCDate() - 89);
-  const historyStartKey = historyStart.toISOString().slice(0, 10);
+  let todayKey = localDateKey(new Date(), "UTC");
 
   try {
-    const [profileResult, preferencesResult, membershipResult, leaderboardResult, historyResult] =
+    const preferencesResult = await db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle();
+    preferenceRow = preferencesResult.data as VowlyPreferences | null;
+    const timezone = preferenceRow?.timezone || "UTC";
+    todayKey = localDateKey(new Date(), timezone);
+    const historyStartKey = addDaysToDateKey(todayKey, -89);
+
+    const [profileResult, membershipResult, leaderboardResult, historyResult] =
       await Promise.all([
         db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-        db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
         db
           .from("squad_members")
           .select("squad_id,daily_deadline_hour")
@@ -101,14 +119,11 @@ export async function AuthenticatedApp({ children }: Props) {
       ]);
 
     profileRow = profileResult.data as VowlyProfile | null;
-    preferenceRow = preferencesResult.data as VowlyPreferences | null;
     membershipRow = membershipResult.data;
     leaderboardRows = (leaderboardResult.data ?? []) as LeaderboardEntry[];
     const completedDates = new Set((historyResult.data ?? []).map((row) => row.proof_date));
     consistencyDays = Array.from({ length: 90 }, (_, index) => {
-      const date = new Date(historyStart);
-      date.setUTCDate(historyStart.getUTCDate() + index);
-      const key = date.toISOString().slice(0, 10);
+      const key = addDaysToDateKey(historyStartKey, index);
       return { date: key, checkedIn: completedDates.has(key) };
     });
     followThroughRate = Math.round(
@@ -171,7 +186,7 @@ export async function AuthenticatedApp({ children }: Props) {
             .from("daily_proofs")
             .select("user_id")
             .eq("squad_id", membershipRow.squad_id)
-            .eq("proof_date", new Date().toISOString().slice(0, 10)),
+            .eq("proof_date", todayKey),
         ]);
 
         const peers = new Map(

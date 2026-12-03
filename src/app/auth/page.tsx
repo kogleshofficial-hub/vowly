@@ -80,7 +80,7 @@ export default function AuthPage() {
         </label>
         <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-4 font-bold text-ink disabled:opacity-50">
           {busy && <Loader2 className="animate-spin" size={17} />}
-          {mode === "signup" ? "Create free account" : "Sign in"}
+          {mode === "signup" ? "Create account" : "Sign in"}
         </button>
       </form>
       {message && <p role="status" className="mt-4 rounded-xl border border-zinc-700 p-3 text-sm text-zinc-300">{message}</p>}

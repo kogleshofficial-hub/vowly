@@ -118,14 +118,14 @@ export default function VerifyPage() {
           <p className="mt-5 text-xs font-bold tracking-widest text-lime">CHECK-IN RECORDED</p>
           <h2 className="mt-3 text-3xl font-black">+{result.xp} XP</h2>
           <p className="mt-3 text-sm leading-6 text-zinc-400">{result.verdict}</p>
-          {result.xp > 0 && <p className="mt-3 text-xs text-zinc-500">AI relevance assessment: {Math.round(result.confidence * 100)}% confidence. This does not prove the activity occurred.</p>}
+          {result.xp > 0 && <p className="mt-3 text-xs text-zinc-500">Image relevance review: {Math.round(result.confidence * 100)}% confidence. This does not prove the activity occurred.</p>}
         </div>
       ) : (
         <>
           <video ref={video} autoPlay playsInline muted className="h-full w-full object-cover" />
           {scanning && <div className="absolute inset-0 flex items-center justify-center bg-black/65">
             <div className="scan-line absolute left-0 right-0 top-0 h-1 bg-lime shadow-[0_0_20px_#a3e635]" />
-            <div className="text-center"><RefreshCw className="mx-auto animate-spin text-lime" size={30} /><p className="mt-4 text-xs font-bold tracking-widest">CHECK-IN ASSESSMENT</p></div>
+            <div className="text-center"><RefreshCw className="mx-auto animate-spin text-lime" size={30} /><p className="mt-4 text-xs font-bold tracking-widest">IMAGE RELEVANCE REVIEW</p></div>
           </div>}
         </>
       )}
@@ -140,7 +140,7 @@ export default function VerifyPage() {
       <button onClick={() => router.replace("/dashboard")} className="w-full rounded-2xl border border-zinc-700 py-3 font-semibold">Back to squad</button>
     </div> : <div className="mt-5 flex gap-3">
       <button onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="rounded-xl border border-zinc-700 px-4 text-zinc-300" aria-label="Switch camera"><SwitchCamera /></button>
-      <button disabled={busy} onClick={capture} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-lime py-4 font-bold text-ink disabled:opacity-50"><Camera size={18} />{busy ? "Submitting…" : "Capture check-in"}</button>
+      <button disabled={busy} onClick={capture} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-lime py-4 font-bold text-ink disabled:opacity-50"><Camera size={18} />{busy ? "Submitting..." : "Capture check-in"}</button>
     </div>}
     <p className="mt-4 text-center text-[11px] leading-5 text-zinc-600">Camera capture only. An image assessment cannot confirm that an activity occurred or that a photo is authentic. Avoid capturing faces or sensitive documents.</p>
   </main>;

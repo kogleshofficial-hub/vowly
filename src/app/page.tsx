@@ -9,7 +9,7 @@ const members = [
 ];
 
 const features = [
-  { Icon: Users, title: "A squad that gets it", desc: "Invite 1–3 people who want to build alongside you. Everyone has their own daily habit." },
+  { Icon: Users, title: "A squad that gets it", desc: "Invite up to 3 people who want to build alongside you. Everyone has their own daily habit." },
   { Icon: Shield, title: "Respectful accountability", desc: "See check-in status without turning someone's difficult day into public punishment." },
   { Icon: Zap, title: "Progress you can feel", desc: "Build your streak, earn progress, and celebrate consistency over time." },
 ];
@@ -23,7 +23,7 @@ export default function Home() {
           <Link href="/" aria-label="VOWLY home" className="text-[22px] font-black tracking-[.2em] sm:text-2xl lg:text-[27px]">VOWLY<span className="text-lime">.</span></Link>
           <nav className="flex items-center gap-3 sm:gap-6">
             <span className="hidden text-sm text-zinc-500 md:inline">A better way to show up.</span>
-            <span className="rounded-full border border-zinc-700/80 bg-zinc-900/60 px-3 py-2 text-[9px] font-bold tracking-[.16em] text-zinc-400 sm:px-4 sm:text-[10px]">BETA · FREE</span>
+            <span className="rounded-full border border-zinc-700/80 bg-zinc-900/60 px-3 py-2 text-[9px] font-bold tracking-[.16em] text-zinc-400 sm:px-4 sm:text-[10px]">BETA</span>
             <Link href="/auth" className="inline-flex min-h-10 items-center rounded-full border border-zinc-700 px-4 text-xs font-semibold text-zinc-200 transition hover:border-lime/60 hover:text-lime sm:min-h-11 sm:px-5 sm:text-sm">Sign in</Link>
           </nav>
         </header>
@@ -38,16 +38,16 @@ export default function Home() {
               Your habits need a <span className="text-lime">witness.</span>
             </h1>
             <p className="mt-6 max-w-[650px] text-[15px] leading-7 text-zinc-400 sm:mt-8 sm:text-lg sm:leading-8 lg:text-xl lg:leading-9">
-              Make a daily vow with 2–4 people. Show up, check in, and build consistency together. No money. No shame. Just follow-through.
+              Make a daily vow with 2 to 4 people. Show up, check in, and build consistency together. Support without pressure. Just follow-through.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center">
               <Link href="/auth" className="group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl bg-lime px-7 py-4 text-base font-extrabold text-ink shadow-[0_12px_45px_rgba(163,230,53,.15)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] active:scale-[.98] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg">
-                Start Free Vow <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                Start a Vow <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
-              <span className="flex items-center justify-center gap-2 py-2 text-xs text-zinc-500 sm:justify-start sm:px-2 sm:text-sm"><LockKeyhole size={14}/> Free to use. No payments or stakes.</span>
+              <span className="flex items-center justify-center gap-2 py-2 text-xs text-zinc-500 sm:justify-start sm:px-2 sm:text-sm"><LockKeyhole size={14}/> A small group. One daily promise.</span>
             </div>
             <div className="mt-9 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/[0.08] pt-5 text-[11px] text-zinc-500 sm:mt-12 sm:gap-x-8 sm:pt-6 sm:text-sm">
-              <span className="flex items-center gap-2"><Check size={15} className="text-lime"/> 2–4 person squads</span>
+              <span className="flex items-center gap-2"><Check size={15} className="text-lime"/> 2 to 4 person squads</span>
               <span className="flex items-center gap-2"><Check size={15} className="text-lime"/> Daily check-ins</span>
               <span className="flex items-center gap-2"><Check size={15} className="text-lime"/> Progress that stays yours</span>
             </div>
@@ -120,7 +120,7 @@ export default function Home() {
 
         <footer className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.08] py-7 text-center text-[11px] text-zinc-600 sm:flex-row sm:text-left sm:text-xs">
           <span>VOWLY · Keep the promise. Together.</span>
-          <span>Free to use · No real-money stakes</span>
+          <span>VOWLY · Prove Your Word · Built by Koglesh R. Murugan</span>
         </footer>
       </div>
     </main>

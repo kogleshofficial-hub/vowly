@@ -34,8 +34,8 @@ export function InviteButtons({ code, squadName }: InviteButtonsProps) {
   </div>;
 }
 
-type DeadlineTickerProps = { deadlineHour: number; completed: boolean };
-export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps) {
+type DeadlineTickerProps = { deadlineHour: number; completed: boolean; notificationsEnabled?: boolean };
+export function DeadlineTicker({ deadlineHour, completed, notificationsEnabled = false }: DeadlineTickerProps) {
   const [now, setNow] = useState<number | null>(null);
   const notified = useRef<string | null>(null);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
@@ -64,12 +64,12 @@ export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps)
   const countdown = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}m ${String(seconds % 60).padStart(2, "0")}s`;
 
   useEffect(() => {
-    if (completed || remaining === null || remaining <= 0 || remaining > 30 * 60 * 1000 || permission !== "granted") return;
+    if (!notificationsEnabled || completed || remaining === null || remaining <= 0 || remaining > 30 * 60 * 1000 || permission !== "granted") return;
     const today = new Date().toLocaleDateString("en-CA");
     if (notified.current === today) return;
     notified.current = today;
     new Notification("VOWLY check-in reminder", { body: "Your daily check-in window is nearing its end. You can still make time for your habit." });
-  }, [completed, permission, remaining]);
+  }, [completed, notificationsEnabled, permission, remaining]);
 
   async function enableReminder() {
     if (!("Notification" in window)) {
@@ -92,7 +92,7 @@ export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps)
     {completed ? <p className="mt-2 text-sm text-zinc-300">Your check-in is in. Your personal progress is saved.</p> :
       expired ? <p className="mt-2 text-sm text-zinc-300">Today&apos;s target time has passed. You can still check in and keep moving.</p> :
       <><p className="mt-2 font-mono text-2xl font-bold tabular-nums text-amber">{countdown}</p><p className="mt-1 text-xs text-zinc-500">Time remaining until your selected daily deadline.</p></>}
-    {!completed && !expired && permission === "default" &&
+    {!completed && !expired && notificationsEnabled && permission === "default" &&
       <button onClick={enableReminder} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300"><Bell size={14} /> Enable browser reminder</button>}
     {permission === "granted" && !completed && <p className="mt-2 text-[10px] text-zinc-600">Reminder works while VOWLY is open in this browser.</p>}
     {permission === "unsupported" && <p className="mt-2 text-[10px] text-zinc-600">Browser notifications are unavailable on this device.</p>}

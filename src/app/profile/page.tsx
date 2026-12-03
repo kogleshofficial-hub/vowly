@@ -1,0 +1,180 @@
+import { redirect } from "next/navigation";
+import { Flame, ShieldCheck, Trophy } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { DEFAULT_PREFERENCES } from "@/data/seedData";
+import type { VowlyPreferences } from "@/types/vowly";
+
+type ProofRow = {
+  id: string;
+  image_url: string;
+  proof_date: string;
+  xp_earned: number;
+  ai_verified: boolean;
+  ai_verdict: string | null;
+};
+
+function dateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function getRankProgress(xp: number): { next: number; label: string; progress: number } {
+  const bands = [
+    { next: 700, label: "Ironclad" },
+    { next: 1400, label: "Relentless" },
+    { next: 2100, label: "Mythic" },
+    { next: 3000, label: "Next milestone" },
+  ];
+  const current = bands.find((band) => xp < band.next) ?? bands[bands.length - 1];
+  const previous = current.next === 700 ? 0 : current.next === 1400 ? 700 : current.next === 2100 ? 1400 : 2100;
+  return {
+    next: current.next,
+    label: current.label,
+    progress: Math.min(100, Math.max(0, ((xp - previous) / (current.next - previous)) * 100)),
+  };
+}
+
+export default async function ProfilePage() {
+  const db = await createClient();
+  if (!db) redirect("/auth");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/auth");
+
+  const [profileResult, preferencesResult, countResult, proofResult] = await Promise.all([
+    db.from("profiles").select("*").eq("id", user.id).single(),
+    db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+    db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    db.from("daily_proofs").select("id,image_url,proof_date,xp_earned,ai_verified,ai_verdict").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
+  ]);
+
+  if (!profileResult.data) redirect("/auth");
+  const profile = profileResult.data;
+  const preferences = {
+    ...DEFAULT_PREFERENCES,
+    ...(preferencesResult.data ?? {}),
+  } as VowlyPreferences;
+  const proofs = (proofResult.data ?? []) as ProofRow[];
+  const datesWithProof = new Map(proofs.map((proof) => [proof.proof_date, proof]));
+  const days = Array.from({ length: 90 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (89 - index));
+    const key = dateKey(date);
+    const proof = datesWithProof.get(key);
+    return { date: key, proof };
+  });
+  const signedProofs = await Promise.all(
+    proofs.slice(0, 18).map(async (proof) => {
+      const { data } = await db.storage.from("proof-images").createSignedUrl(proof.image_url, 120);
+      return { ...proof, signedUrl: data?.signedUrl ?? null };
+    }),
+  );
+  const rankProgress = getRankProgress(profile.xp_points);
+  const displayName = preferences.display_name || profile.username;
+
+  return (
+    <div className="w-full space-y-6">
+      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114]">
+        <div className="h-24 bg-[radial-gradient(ellipse_at_20%_0%,rgba(163,230,53,.18),transparent_65%),linear-gradient(120deg,#15191a,#111114)]" />
+        <div className="px-5 pb-5">
+          <div className="-mt-8 flex items-end justify-between gap-3">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-4 border-[#111114] text-2xl font-black text-ink" style={{ backgroundColor: preferences.avatar_accent }}>
+              {displayName.slice(0, 1).toUpperCase()}
+            </div>
+            <span className={preferences.profile_visibility ? "rounded-full bg-lime/10 px-3 py-1.5 text-[9px] font-bold text-lime" : "rounded-full bg-zinc-800 px-3 py-1.5 text-[9px] font-bold text-zinc-400"}>
+              {preferences.profile_visibility ? "PUBLIC PROFILE" : "PRIVATE PROFILE"}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-black">{displayName}</h1>
+            {profile.username.toLowerCase() === "koglesh" && (
+              <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">@{profile.username}</p>
+          {preferences.bio && <p className="mt-3 text-sm leading-6 text-zinc-400">{preferences.bio}</p>}
+          <div className="mt-5 flex items-center justify-between text-xs">
+            <span className="font-semibold text-zinc-300">{profile.rank_tier}</span>
+            <span className="font-mono text-zinc-500">{profile.xp_points.toLocaleString()} / {rankProgress.next.toLocaleString()} XP · {rankProgress.label}</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-800">
+            <div className="h-full rounded-full bg-lime transition-all" style={{ width: rankProgress.progress + "%" }} />
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-3 gap-2">
+        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+          <Flame size={16} className="text-amber" />
+          <p className="mt-3 text-xl font-black">{profile.current_streak}</p>
+          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Current streak</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+          <Trophy size={16} className="text-lime" />
+          <p className="mt-3 text-xl font-black">{profile.longest_streak}</p>
+          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Longest streak</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+          <ShieldCheck size={16} className="text-sky-400" />
+          <p className="mt-3 text-xl font-black">{countResult.count ?? 0}</p>
+          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Vows kept</p>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold">90-day consistency</h2>
+            <p className="mt-1 text-[10px] text-zinc-500">Each square represents one day.</p>
+          </div>
+          <p className="text-[10px] text-zinc-600">{days.filter((day) => day.proof).length} of 90 days</p>
+        </div>
+        <div className="mt-4 grid grid-flow-col grid-cols-[repeat(13,minmax(0,1fr))] grid-rows-7 gap-1">
+          {days.map((day) => (
+            <span
+              key={day.date}
+              title={day.date + (day.proof ? " · Check-in recorded · +" + day.proof.xp_earned + " XP" : " · No check-in recorded")}
+              className={"aspect-square min-w-0 rounded-[3px] " + (day.proof ? day.proof.xp_earned > 0 ? "bg-lime" : "bg-lime/45" : "bg-zinc-800")}
+            />
+          ))}
+        </div>
+        <div className="mt-3 flex items-center justify-end gap-1.5 text-[9px] text-zinc-600">
+          Less
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-zinc-800" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime/35" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime/70" />
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime" />
+          More
+        </div>
+      </section>
+
+      <section>
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="text-sm font-bold">Your proof history</h2>
+            <p className="mt-1 text-[10px] text-zinc-500">Recent check-ins from your private squad record.</p>
+          </div>
+          <span className="text-[10px] text-zinc-600">{signedProofs.length} shown</span>
+        </div>
+        {signedProofs.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-zinc-700 p-6 text-center text-xs leading-5 text-zinc-500">
+            Your check-in photos will appear here after you submit your first proof.
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-3 gap-1.5">
+            {signedProofs.map((proof) => (
+              <div key={proof.id} className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.06] bg-zinc-900">
+                {proof.signedUrl ? (
+                  <img src={proof.signedUrl} alt={"Private check-in from " + proof.proof_date} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-zinc-600"><ShieldCheck size={20} /></div>
+                )}
+                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-1 text-[8px] font-mono text-white">
+                  {proof.proof_date.slice(5)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

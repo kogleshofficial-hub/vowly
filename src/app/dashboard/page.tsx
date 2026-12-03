@@ -28,7 +28,10 @@ export default async function DashboardPage({ searchParams }: {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const { data: profileData } = await db.from("profiles").select("*").eq("id", user.id).single();
+  const [{ data: profileData }, { data: preferences }] = await Promise.all([
+    db.from("profiles").select("*").eq("id", user.id).single(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled").eq("user_id", user.id).maybeSingle(),
+  ]);
   const profile = profileData as Profile | null;
   if (!profile) return <main className="mx-auto min-h-screen max-w-md p-6 text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
 
@@ -85,12 +88,12 @@ export default async function DashboardPage({ searchParams }: {
   const myMembership = members.find((member) => member.user_id === user.id);
   const checkedInCount = proofs.length;
 
-  return <main className="mx-auto min-h-screen max-w-md border-x border-zinc-800/80 px-5 pb-28">
+  return <main className="mx-auto min-h-screen max-w-none border-0 px-5 pb-28">
     <header className="flex items-center justify-between py-6">
       <Link href="/" className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></Link>
       <div className="flex items-center gap-2">
         <span className="rounded-full border border-zinc-800 px-3 py-1.5 font-mono text-xs text-lime">{profile.xp_points} XP</span>
-        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>\n          <span className="rounded-full border border-zinc-800 px-1.5 py-1.5 text-[9px] font-bold tracking-wide text-zinc-400 sm:px-2.5 sm:text-[10px]">DAY 1 VOW</span>
+        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>          <span className="rounded-full border border-zinc-800 px-1.5 py-1.5 text-[9px] font-bold tracking-wide text-zinc-400 sm:px-2.5 sm:text-[10px]">DAY 1 VOW</span>
         <SignOutButton />
       </div>
     </header>
@@ -119,7 +122,7 @@ export default async function DashboardPage({ searchParams }: {
             <select name="duration" defaultValue="30" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
             <input name="habit" required minLength={3} maxLength={120} placeholder="My daily habit" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm" />
             <label className="block text-xs text-zinc-500">Daily check-in deadline <select name="deadline" defaultValue="23" className="ml-2 rounded-lg border border-zinc-800 bg-ink p-2 text-sm text-white">{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</select></label>
-            <button className="w-full rounded-xl bg-lime py-3.5 font-bold text-ink active:scale-[.99]">Create free squad</button>
+            <button className="w-full rounded-xl bg-lime py-3.5 font-bold text-ink active:scale-[.99]">Create squad</button>
           </form>
         </div>
         <div className="panel mt-4 rounded-2xl p-5">
@@ -145,7 +148,7 @@ export default async function DashboardPage({ searchParams }: {
           <p className="mt-2 text-xs leading-5 text-zinc-500">The shared streak grows when every active member checks in. Personal progress is always yours.</p>
         </div>
 
-        <DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? 23} completed={Boolean(mine)} />
+        {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? 23} completed={Boolean(mine)} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
 
         <div className="mt-6 flex justify-between"><h2 className="font-bold">Squad roster</h2><span className="text-xs text-zinc-500">{checkedInCount}/{members.length} checked in</span></div>
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -153,7 +156,7 @@ export default async function DashboardPage({ searchParams }: {
             const proof = proofs.find((item) => item.user_id === member.user_id);
             return <div key={member.id} className="panel rounded-2xl p-4">
               <div className="flex justify-between"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 font-bold text-lime">{member.profile?.username?.[0]?.toUpperCase() ?? "V"}</div><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${proof ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber"}`}>{proof ? "CHECKED IN" : "PENDING"}</span></div>
-              <p className="mt-3 truncate text-sm font-semibold">{member.profile?.username ?? "Squad member"}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-semibold">{member.profile?.username ?? "Squad member"}</p>{member.profile?.username?.toLowerCase() === "koglesh" && <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>}</div>
               <p className="mt-1 line-clamp-2 min-h-8 text-xs text-zinc-500">{member.habit_title}</p>
             </div>;
           })}

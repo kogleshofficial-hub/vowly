@@ -5,12 +5,12 @@ alter table public.daily_proofs
   add column if not exists capture_quality_passed boolean not null default false,
   add column if not exists capture_quality_checked_at timestamptz;
 
--- New proofs must enter through record_live_proof so the database triggers award XP
--- and update personal/squad streaks from one consistent transaction.
+-- New proof rows must enter through record_live_proof so the XP and streak triggers
+-- execute from one validated transaction rather than a direct client insert.
 drop policy if exists proof_insert_self on public.daily_proofs;
 revoke insert on public.daily_proofs from anon, authenticated;
 
-create or replace function public.record_live_proof(
+create or replace function private.record_live_proof(
   p_squad_id uuid,
   p_storage_path text,
   p_proof_hash text,
@@ -87,6 +87,23 @@ begin
 
   return v_proof_id;
 end;
+$$;
+
+revoke all on function private.record_live_proof(uuid, text, text, timestamptz) from public, anon;
+grant execute on function private.record_live_proof(uuid, text, text, timestamptz) to authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function public.record_live_proof(
+  p_squad_id uuid,
+  p_storage_path text,
+  p_proof_hash text,
+  p_captured_at timestamptz
+) returns uuid
+language sql
+security invoker
+set search_path = pg_catalog, public
+as $$
+  select private.record_live_proof(p_squad_id, p_storage_path, p_proof_hash, p_captured_at);
 $$;
 
 revoke all on function public.record_live_proof(uuid, text, text, timestamptz) from public, anon;

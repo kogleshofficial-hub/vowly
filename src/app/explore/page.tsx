@@ -1,15 +1,10 @@
-import { Compass, Flame, ShieldCheck, Users } from "lucide-react";
 import { redirect } from "next/navigation";
+import { Compass } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import type { PublicCommunityEntry } from "@/types/vowly";
-import { UserAvatar } from "@/components/ui/UserAvatar";
+import { ExploreFeed } from "@/components/feed/ExploreFeed";
+import type { ProofFeedItem } from "@/components/feed/ProofCard";
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-  }).format(new Date(value + "T00:00:00"));
-}
+export const dynamic = "force-dynamic";
 
 export default async function ExplorePage() {
   const db = await createClient();
@@ -17,74 +12,38 @@ export default async function ExplorePage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const { data, error } = await db.rpc("get_public_community_feed");
-  const entries = (data ?? []) as PublicCommunityEntry[];
+  const { data, error } = await db.rpc("get_vowly_proof_feed", {
+    p_squad_id: null,
+    p_public_only: true,
+    p_limit: 60,
+  });
+
+  const rows = (data ?? []) as ProofFeedItem[];
+  const entries: ProofFeedItem[] = await Promise.all(rows.map(async (entry) => {
+    const { data: signed } = await db.storage.from("proof-images").createSignedUrl(entry.image_path ?? "", 900);
+    return { ...entry, imageUrl: signed?.signedUrl ?? null, locked: false };
+  }));
 
   return (
-    <div className="w-full">
-      <header>
+    <main className="w-full pb-8">
+      <header className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_40%),#111114] p-5">
         <div className="flex items-center gap-2 text-lime">
           <Compass size={17} />
-          <p className="text-[10px] font-bold tracking-[.18em]">COMMUNITY</p>
+          <p className="text-[10px] font-black tracking-[.2em]">COMMUNITY</p>
         </div>
         <h1 className="mt-2 text-3xl font-black tracking-tight">Explore</h1>
-        <p className="mt-2 text-sm leading-6 text-zinc-500">
-          Check-ins shared by people who have chosen to make their profile public.
-        </p>
+        <p className="mt-2 max-w-md text-xs leading-5 text-zinc-500">Real check-ins shared publicly by people building habits one day at a time.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="rounded-full border border-lime/20 bg-lime/[0.06] px-3 py-1.5 text-[9px] font-bold text-lime">PUBLIC BY CHOICE</span>
+          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[9px] font-bold text-zinc-400">NO PRIVATE SQUAD PHOTOS</span>
+        </div>
       </header>
 
-      {error ? (
-        <div role="alert" className="mt-6 rounded-2xl border border-red-500/30 p-4 text-sm text-red-300">
-          Public community posts are temporarily unavailable.
-        </div>
-      ) : entries.length === 0 ? (
-        <section className="mt-7 rounded-2xl border border-white/[0.08] bg-[#111114] p-6 text-center">
-          <Users size={28} className="mx-auto text-zinc-500" />
-          <h2 className="mt-4 text-base font-bold">The community is just getting started</h2>
-          <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-zinc-500">
-            Public check-ins appear here after someone enables public visibility and shares a check-in card.
-          </p>
-          <p className="mt-4 text-[10px] text-zinc-600">
-            Private squad photos, email addresses and habit titles are never shown in this feed.
-          </p>
-        </section>
-      ) : (
-        <div className="mt-6 space-y-3">
-          {entries.map((entry, index) => (
-            <article key={entry.username + entry.created_at + index} className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
-              <div className="flex items-start gap-3">
-                <UserAvatar name={entry.display_name} username={entry.username} avatarUrl={entry.avatar_url} size={40} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-bold">{entry.display_name}</p>
-                    {entry.username.toLowerCase() === "koglesh" && (
-                      <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-zinc-600">@{entry.username} · {formatDate(entry.proof_date)}</p>
-                </div>
-                <span className="rounded-full border border-lime/15 bg-lime/[0.06] px-2 py-1 text-[9px] font-bold text-lime">PUBLIC</span>
-              </div>
-              <div className="mt-4 rounded-xl border border-white/[0.06] bg-black/20 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-bold text-zinc-200">Daily check-in recorded</p>
-                    <p className="mt-1 text-[10px] text-zinc-500">{entry.rank_tier} · {entry.current_streak} day streak</p>
-                  </div>
-                  <ShieldCheck size={19} className="text-lime" />
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3">
-                  <span className="flex items-center gap-1.5 text-[10px] text-zinc-500">
-                    <Flame size={12} className="text-amber" /> {entry.current_streak} day streak
-                  </span>
-                  <span className="font-mono text-sm font-bold text-lime">+{entry.xp_earned} XP</span>
-                </div>
-              </div>
-              <p className="mt-3 text-[10px] text-zinc-600">Camera check-in recorded. Peer vouches are shown inside the member&apos;s squad.</p>
-            </article>
-          ))}
-        </div>
-      )}
-    </div>
+      <ExploreFeed
+        entries={entries}
+        currentUserId={user.id}
+        error={error ? "Public posts are temporarily unavailable." : undefined}
+      />
+    </main>
   );
 }

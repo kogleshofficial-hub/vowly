@@ -1,30 +1,42 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Camera, Flame, LockKeyhole, PlusCircle, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { type Profile, type Squad, type SquadMember, type DailyProof } from "@/lib/types";
+import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
-import { Camera, Flame, LockKeyhole, ShieldCheck, Trophy, Users } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out";
 import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
-import { ProofShareControls } from "@/components/proof-share-controls";
-import { VouchButton } from "@/components/vouch-button";
-import { UserAvatar } from "@/components/ui/UserAvatar";
-import { ProofImage } from "@/components/ui/ProofImage";
 import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
+import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
+import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 
-type PeerProfile = { user_id: string; username: string; display_name?: string; bio?: string; avatar_url: string | null; rank_tier: string };
-type ProofWithImage = DailyProof & {
-  signedUrl?: string;
-  share_token?: string | null;
-  share_enabled?: boolean;
-  proof_hash?: string | null;
-  captured_at?: string | null;
-  vouch_count?: number;
-  vouched_by_me?: boolean;
+type PeerProfile = {
+  user_id: string;
+  username: string;
+  display_name?: string;
+  avatar_url: string | null;
+  rank_tier: string;
 };
 
-export default async function DashboardPage({ searchParams }: {
+type SquadMemberRow = {
+  id: string;
+  squad_id: string;
+  user_id: string;
+  habit_title: string;
+  status: string;
+  role: string;
+  daily_deadline_hour: number;
+};
+
+type SignedFeedItem = ProofFeedItem & {
+  imageUrl: string | null;
+  locked: boolean;
+};
+
+export default async function DashboardPage({
+  searchParams,
+}: {
   searchParams: Promise<{ invite?: string; error?: string }>;
 }) {
   const params = await searchParams;
@@ -36,23 +48,36 @@ export default async function DashboardPage({ searchParams }: {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const [{ data: profileData }, { data: preferences }] = await Promise.all([
+  const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).single(),
-    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled").eq("user_id", user.id).maybeSingle(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name").eq("user_id", user.id).maybeSingle(),
+    db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
+
   const profile = profileData as Profile | null;
-  if (!profile) return <main className="mx-auto min-h-screen max-w-md p-6 text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
+  if (!profile) return <main className="py-10 text-sm text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
 
-  const { data: membership } = await db.from("squad_members")
-    .select("squad_id")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-
+  let squad: Squad | null = null;
+  let members: SquadMemberRow[] = [];
+  let peerMap = new Map<string, PeerProfile>();
   let latestNudge: { id: string; squad_id: string; sender_id: string } | null = null;
   let nudgeSenderName = "";
-  if (membership) {
+
+  if (membership?.squad_id) {
+    const [{ data: squadData }, { data: memberRows }] = await Promise.all([
+      db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
+      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour").eq("squad_id", membership.squad_id).eq("status", "active"),
+    ]);
+    squad = squadData as Squad | null;
+    members = (memberRows ?? []) as SquadMemberRow[];
+
+    if (members.length > 0) {
+      const { data: peers } = await db.from("squad_peer_profiles")
+        .select("user_id,username,avatar_url,rank_tier,display_name")
+        .in("user_id", members.map((member) => member.user_id));
+      peerMap = new Map(((peers ?? []) as PeerProfile[]).map((peer) => [peer.user_id, peer]));
+    }
+
     const { data: nudge } = await db.from("squad_nudges")
       .select("id,squad_id,sender_id")
       .eq("recipient_id", user.id)
@@ -63,223 +88,219 @@ export default async function DashboardPage({ searchParams }: {
       .maybeSingle();
     latestNudge = nudge;
     if (latestNudge) {
-      const { data: nudgePeer } = await db.from("squad_peer_profiles")
+      const { data: sender } = await db.from("squad_peer_profiles")
         .select("username,display_name")
         .eq("user_id", latestNudge.sender_id)
         .maybeSingle();
-      nudgeSenderName = nudgePeer?.display_name || nudgePeer?.username || "A teammate";
+      nudgeSenderName = sender?.display_name || sender?.username || "A teammate";
     }
   }
 
-  let squad: Squad | null = null;
-  let members: SquadMember[] = [];
-  let proofs: ProofWithImage[] = [];
-  let mine: ProofWithImage | undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: rawFeed, error: feedError } = await db.rpc("get_vowly_proof_feed", {
+    p_squad_id: squad?.id ?? null,
+    p_public_only: false,
+    p_limit: 100,
+  });
 
-  if (membership) {
-    const { data: squadData } = await db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle();
-    squad = squadData as Squad | null;
-    if (squad) {
-      const [{ data: memberData }, { data: peerData }] = await Promise.all([
-        db.from("squad_members").select("*").eq("squad_id", squad.id).eq("status", "active"),
-        db.from("squad_peer_profiles").select("user_id,username,avatar_url,rank_tier,display_name,bio")
-      ]);
-      const peerMap = new Map(((peerData ?? []) as PeerProfile[]).map((peer) => [peer.user_id, peer]));
-      members = ((memberData ?? []) as SquadMember[]).map((member) => {
-        const peer = peerMap.get(member.user_id);
-        return {
-          ...member,
-          profile: peer ? {
-            id: member.user_id,
-            username: peer.username,
-            avatar_url: peer.avatar_url,
-            rank_tier: peer.rank_tier as Profile["rank_tier"],
-            display_name: peer.display_name,
-            bio: peer.bio
-          } : undefined
-        };
-      });
+  const rawEntries = (rawFeed ?? []) as ProofFeedItem[];
+  const { data: vouchRows } = rawEntries.length > 0
+    ? await db.from("proof_vouches").select("proof_id,witness_id").in("proof_id", rawEntries.map((entry) => entry.id))
+    : { data: [] as { proof_id: string; witness_id: string }[] };
+  const viewerVouched = new Set((vouchRows ?? []).filter((row) => row.witness_id === user.id).map((row) => row.proof_id));
+  const mineToday = rawEntries.some((entry) => entry.user_id === user.id && entry.proof_date === today);
 
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: proofData } = await db.from("daily_proofs").select("*").eq("squad_id", squad.id).eq("proof_date", today);
-      proofs = (proofData ?? []) as ProofWithImage[];
-      mine = proofs.find((proof) => proof.user_id === user.id);
+  const entries: SignedFeedItem[] = await Promise.all(rawEntries.map(async (entry) => {
+    const locked = Boolean(
+      squad &&
+      !mineToday &&
+      entry.user_id !== user.id &&
+      entry.squad_id === squad.id
+    );
+    const path = locked ? entry.preview_image_path : entry.image_path;
+    if (!path) return { ...entry, imageUrl: null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+    const { data } = await db.storage.from("proof-images").createSignedUrl(path, 600);
+    return { ...entry, imageUrl: data?.signedUrl ?? null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+  }));
 
-      if (proofs.length > 0) {
-        const { data: vouchData } = await db.from("proof_vouches")
-          .select("proof_id,witness_id")
-          .in("proof_id", proofs.map((proof) => proof.id));
-        const vouchesByProof = new Map<string, { count: number; vouchedByMe: boolean }>();
-        for (const vouch of vouchData ?? []) {
-          const current = vouchesByProof.get(vouch.proof_id) ?? { count: 0, vouchedByMe: false };
-          current.count += 1;
-          if (vouch.witness_id === user.id) current.vouchedByMe = true;
-          vouchesByProof.set(vouch.proof_id, current);
-        }
-        proofs = proofs.map((proof) => ({
-          ...proof,
-          vouch_count: vouchesByProof.get(proof.id)?.count ?? 0,
-          vouched_by_me: vouchesByProof.get(proof.id)?.vouchedByMe ?? false
-        }));
-        mine = proofs.find((proof) => proof.user_id === user.id);
-      }
+  const todaysProofs = entries.filter((entry) => entry.proof_date === today);
+  const ownProof = entries.find((entry) => entry.user_id === user.id && entry.proof_date === today);
+  const storyMembers: SquadStory[] = members.map((member) => {
+    const peer = peerMap.get(member.user_id);
+    const proof = todaysProofs.find((entry) => entry.user_id === member.user_id);
+    const isCurrent = member.user_id === user.id;
+    return {
+      userId: member.user_id,
+      username: peer?.username ?? (isCurrent ? profile.username : "member"),
+      displayName: peer?.display_name || peer?.username || (isCurrent ? (preferences?.display_name || profile.username) : "Squad member"),
+      avatarUrl: peer?.avatar_url ?? (isCurrent ? profile.avatar_url : null),
+      habitTitle: member.habit_title,
+      verifiedToday: Boolean(proof),
+      proofId: proof?.id,
+      imageUrl: proof?.imageUrl ?? null,
+      capturedAt: proof?.captured_at ?? null,
+      locked: proof?.locked ?? false,
+      respectCount: proof?.respect_count ?? 0,
+      fireCount: proof?.fire_count ?? 0,
+      lightningCount: proof?.lightning_count ?? 0,
+      reactedRespect: proof?.reacted_respect ?? false,
+      reactedFire: proof?.reacted_fire ?? false,
+      reactedLightning: proof?.reacted_lightning ?? false,
+    };
+  });
 
-      // The private Storage policy unlocks other members' proof photos only after this user's same-day check-in.
-      if (mine) {
-        proofs = await Promise.all(proofs.map(async (proof) => {
-          const { data } = await db.storage.from("proof-images").createSignedUrl(proof.image_url, 120);
-          return { ...proof, signedUrl: data?.signedUrl };
-        }));
-        mine = proofs.find((proof) => proof.user_id === user.id);
-      }
-    }
-  }
-
+  const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
-  const checkedInCount = proofs.length;
+  const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
 
-  return <main className="mx-auto min-h-screen max-w-none border-0 px-5 pb-28">
-    <header className="flex items-center justify-between py-6">
-      <Link href="/" className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></Link>
-      <div className="flex items-center gap-2">
-        <span className="rounded-full border border-zinc-800 px-3 py-1.5 font-mono text-xs text-lime">{profile.xp_points} XP</span>
-        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>          <span className="rounded-full border border-zinc-800 px-1.5 py-1.5 text-[9px] font-bold tracking-wide text-zinc-400 sm:px-2.5 sm:text-[10px]">DAY 1 VOW</span>
-        <SignOutButton />
-      </div>
-    </header>
-
-    {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-300">{errorMessage}</p>}
-    {latestNudge && squad?.id === latestNudge.squad_id && !mine && (
-      <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
-    )}
-
-    <div className="panel flex items-center justify-between rounded-2xl p-4">
-      <div><p className="text-xs text-zinc-500">YOUR STREAK</p><p className="mt-1 text-2xl font-black">{profile.current_streak}<span className="ml-2 text-sm font-medium text-zinc-500">days</span></p></div>
-      <Flame className="text-amber" size={28} />
-    </div>
-
-    <div className="mt-4 flex items-center justify-between rounded-xl border border-zinc-800 bg-panel px-4 py-3">
-      <span className="text-xs text-zinc-400">Compete at your own pace</span>
-      <Link href="/leaderboard" className="inline-flex items-center gap-2 text-xs font-bold text-lime"><Trophy size={15} /> Global leaderboard</Link>
-    </div>
-
-    {!squad ? (
-      <section className="mt-9">
-        <p className="text-xs font-bold tracking-[.18em] text-lime">YOUR NEXT CHAPTER</p>
-        <h1 className="mt-2 text-3xl font-black">Make it real.</h1>
-        <p className="mt-2 text-sm leading-6 text-zinc-500">Create a squad or join people building alongside you.</p>
-        <div className="panel mt-6 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-lime"><Users size={18} /><h2 className="font-bold text-white">Create a squad</h2></div>
-          <form action={createSquadAction} className="mt-4 space-y-3">
-            <input name="name" required minLength={2} maxLength={48} placeholder="Squad name" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm" />
-            <select name="duration" defaultValue="30" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
-            <input name="habit" required minLength={3} maxLength={120} placeholder="My daily habit" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm" />
-            <label className="block text-xs text-zinc-500">Daily check-in deadline <select name="deadline" defaultValue="23" className="ml-2 rounded-lg border border-zinc-800 bg-ink p-2 text-sm text-white">{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</select></label>
-            <button className="w-full rounded-xl bg-lime py-3.5 font-bold text-ink active:scale-[.99]">Create squad</button>
-          </form>
+  return (
+    <main className="relative space-y-5 pb-28">
+      <header className="flex items-center justify-between pb-1">
+        <div>
+          <p className="text-[10px] font-black tracking-[.2em] text-lime">VOWLY · HOME FEED</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight">{squad?.name ?? "Your daily promise"}</h1>
+          <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members" : "Build a steady routine with people beside you."}</p>
         </div>
-        <div className="panel mt-4 rounded-2xl p-5">
-          <h2 className="font-bold">Join with an invite code</h2>
-          <form action={joinSquadAction} className="mt-4 space-y-3">
-            <input name="code" required minLength={6} maxLength={6} defaultValue={inviteCode} placeholder="6-CHARACTER CODE" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 font-mono uppercase tracking-[.2em]" />
-            <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-zinc-800 bg-ink px-3 py-3 text-sm" />
-            <button className="w-full rounded-xl border border-zinc-700 py-3.5 font-bold">Join squad</button>
-          </form>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-lime/15 bg-lime/[0.06] px-2.5 py-1.5 font-mono text-[10px] font-bold text-lime">{profile.xp_points} XP</span>
+          <SignOutButton />
+        </div>
+      </header>
+
+      {errorMessage && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-xs text-red-300">{errorMessage}</p>}
+      {latestNudge && squad?.id === latestNudge.squad_id && !mineToday && (
+        <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
+      )}
+
+      <section className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_35%),#111114] p-4 sm:p-5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">
+            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Flame size={12} className="text-amber" /> YOUR STREAK</div>
+            <p className="mt-1 text-2xl font-black tabular-nums">{profile.current_streak}<span className="ml-1 text-[10px] font-semibold text-zinc-500">{profile.current_streak === 1 ? "day" : "days"}</span></p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">
+            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Users size={12} className="text-lime" /> SQUAD STREAK</div>
+            <p className="mt-1 text-2xl font-black tabular-nums">{squad?.squad_streak ?? 0}<span className="ml-1 text-[10px] font-semibold text-zinc-500">days</span></p>
+          </div>
+        </div>
+        {squad && <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
+          <span className="text-[10px] text-zinc-500">{checkedInCount}/{members.length} members checked in today</span>
+          <span className="rounded-full border border-amber/15 bg-amber/[0.06] px-2.5 py-1 text-[9px] font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x squad multiplier</span>
+        </div>}
+        <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-3">
+          <span className="text-[10px] text-zinc-500">Compete at your own pace</span>
+          <Link href="/leaderboard" className="inline-flex items-center gap-1.5 text-[10px] font-bold text-lime"><Trophy size={13} /> Leaderboard</Link>
         </div>
       </section>
-    ) : (
-      <>
-        <section className="mt-8">
-          <p className="text-xs font-bold tracking-[.18em] text-lime">SQUAD COMMAND</p>
-          <h1 className="mt-2 text-3xl font-black">{squad.name}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{squad.duration_days}-day vow · {members.length}/4 members</p>
-        </section>
 
-        <div className="panel mt-6 rounded-2xl border-amber/20 p-4">
-          <div className="flex justify-between"><span className="text-xs font-bold tracking-wider text-amber">SQUAD STREAK</span><span className="font-mono text-xl font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x</span></div>
-          <p className="mt-2 text-3xl font-black">{squad.squad_streak}<span className="ml-2 text-sm font-medium text-zinc-500">days together</span></p>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">The shared streak grows when every active member checks in. Personal progress is always yours.</p>
-        </div>
+      {squad ? (
+        <>
+          {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? membership?.daily_deadline_hour ?? 23} completed={mineToday} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
 
-        {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? 23} completed={Boolean(mine)} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
+          <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
 
-        <div className="mt-6 flex justify-between"><h2 className="font-bold">Squad roster</h2><span className="text-xs text-zinc-500">{checkedInCount}/{members.length} checked in</span></div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {members.map((member) => {
-            const proof = proofs.find((item) => item.user_id === member.user_id);
-            return <div key={member.id} className="panel rounded-2xl p-4">
-              <div className="flex items-center justify-between gap-2">
-                <UserAvatar name={member.profile?.display_name || member.profile?.username} username={member.profile?.username} avatarUrl={member.profile?.avatar_url} size={36} currentUser={member.user_id === user.id} />
-                <div className="flex flex-col items-end">
-                  <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${proof ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber"}`}>{proof ? "CHECKED IN" : "PENDING"}</span>
-                  {!proof && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
-                </div>
+          {pendingMembers.length > 0 && (
+            <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">KEEP THE CIRCLE MOVING</p>
+                <span className="text-[9px] text-amber">{pendingMembers.length} pending</span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-semibold">{member.profile?.display_name || member.profile?.username || "Squad member"}</p>{member.profile?.username?.toLowerCase() === "koglesh" && <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>}</div>
-              <p className="mt-1 line-clamp-2 min-h-8 text-xs text-zinc-500">{member.habit_title}</p>
-            </div>;
-          })}
-        </div>
-
-        <section className="panel mt-5 rounded-2xl p-4">
-          <div className="flex items-center gap-2 text-zinc-400"><ShieldCheck size={17} /><h3 className="text-sm font-semibold">Today&apos;s squad check-ins</h3></div>
-          {!mine ? (
-            <div className="mt-4 rounded-xl border border-dashed border-zinc-700 p-4 text-center">
-              <LockKeyhole className="mx-auto text-zinc-500" size={22} />
-              <p className="mt-2 text-sm font-semibold">Squad photos are locked</p>
-              <p className="mt-1 text-xs leading-5 text-zinc-500">Check in first to reveal today&apos;s squad photos. Photos stay private to your squad.</p>
-            </div>
-          ) : (
-            <>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {proofs.map((proof) => <div key={proof.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-ink">
-                  {proof.signedUrl ? <ProofImage src={proof.signedUrl} isOwner={proof.user_id === user.id} verified={Boolean(proof.capture_quality_passed || (proof.vouch_count ?? 0) > 0)} /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
-                  <div className="space-y-2 px-2 py-2">
-                    <div className="flex items-center gap-2"><UserAvatar name={members.find((member) => member.user_id === proof.user_id)?.profile?.display_name || members.find((member) => member.user_id === proof.user_id)?.profile?.username} username={members.find((member) => member.user_id === proof.user_id)?.profile?.username} avatarUrl={members.find((member) => member.user_id === proof.user_id)?.profile?.avatar_url} size={24} currentUser={proof.user_id === user.id} /><p className="truncate text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.display_name || members.find((member) => member.user_id === proof.user_id)?.profile?.username || "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p></div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">{proof.capture_quality_passed ? "CAPTURE QUALITY PASSED" : "CHECK-IN RECORDED"}</span>
-                      {Boolean(proof.vouch_count) && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
-                    </div>
-                    {proof.captured_at && <p className="text-[9px] text-zinc-600">{new Date(proof.captured_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · SHA-256 recorded</p>}
-                    <VouchButton proofId={proof.id} initialCount={proof.vouch_count ?? 0} initiallyVouched={proof.vouched_by_me ?? false} isOwnProof={proof.user_id === user.id} />
-                    {proof.user_id === user.id && proof.capture_quality_passed && (
-                      <StreakShareModal
-                        proofId={proof.id}
-                        streak={profile.current_streak}
-                        habitTitle={members.find((member) => member.user_id === user.id)?.habit_title || "My daily habit"}
-                        squadName={squad.name}
-                        multiplier={Number(squad.multiplier)}
-                        initialToken={proof.share_enabled ? proof.share_token : null}
-                      />
-                    )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {pendingMembers.map((member) => (
+                  <div key={member.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-2.5 py-2">
+                    <span className="max-w-[120px] truncate text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</span>
+                    <NudgeButton recipientId={member.user_id} />
                   </div>
-                </div>)}
+                ))}
               </div>
-              <div className="mt-4 border-t border-zinc-800 pt-3">
-                <p className="text-xs font-semibold">Your share settings</p>
-                <p className="mt-1 text-[11px] text-zinc-500">Public sharing is off until you create a link. You can turn it off again at any time.</p>
-                <ProofShareControls proofId={mine.id} initialToken={mine.share_token} initiallyEnabled={mine.share_enabled} />
+            </section>
+          )}
+
+          {ownProof && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lime/15 bg-lime/[0.04] p-3">
+              <div>
+                <p className="text-xs font-bold text-lime">Today&apos;s vow is recorded</p>
+                <p className="mt-1 text-[10px] text-zinc-500">Your streak is moving. Share the moment.</p>
               </div>
-            </>
+              <StreakShareModal
+                proofId={ownProof.id}
+                streak={profile.current_streak}
+                habitTitle={ownProof.habit_title || "My daily habit"}
+                squadName={squad.name}
+                multiplier={Number(squad.multiplier)}
+              />
+            </section>
           )}
-        </section>
 
-        <section className="panel mt-4 rounded-2xl p-4">
-          <div className="flex items-center gap-2"><Users size={17} className="text-lime" /><h3 className="text-sm font-semibold">Bring your squad together</h3></div>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">Share this code with people you trust. Squads are limited to four active members.</p>
-          <div className="mt-3 rounded-xl bg-ink px-3 py-3 text-center font-mono text-xl font-bold tracking-[.28em] text-lime">{squad.invite_code}</div>
-          <InviteButtons code={squad.invite_code} squadName={squad.name} />
-          {myMembership?.role === "owner" && (
-            <SquadDiscoveryControls
-              squadId={squad.id}
-              initiallyPublic={Boolean(squad.is_public)}
-              initialCategory={squad.category || "Builders"}
-            />
-          )}
-        </section>
+          <section id="home-feed">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black tracking-[.2em] text-lime">LIVE FROM YOUR CIRCLE</p>
+                <h2 className="mt-1 text-lg font-black">Squad feed</h2>
+              </div>
+              <span className="text-[10px] text-zinc-600">{entries.length} check-ins</span>
+            </div>
+            {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
+            {entries.length > 0 ? (
+              <div className="space-y-5">
+                {entries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={user.id} />)}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-white/10 bg-[#111114] px-5 py-8 text-center">
+                <LockKeyhole size={25} className="mx-auto text-zinc-500" />
+                <p className="mt-3 text-sm font-bold">Your first check-in starts the feed</p>
+                <p className="mt-1 text-xs leading-5 text-zinc-500">Make today&apos;s proof. Your squad activity will appear here.</p>
+                <Link href="/verify" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-lime px-4 py-2.5 text-xs font-extrabold text-black"><Camera size={14} /> Snap daily proof</Link>
+              </div>
+            )}
+          </section>
 
-        {!mine && <Link href="/verify" className="fixed bottom-6 left-1/2 z-20 flex w-[calc(100%-2.5rem)] max-w-[calc(28rem-2.5rem)] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl bg-lime py-4 font-black text-ink shadow-glow active:scale-[.99]"><Camera size={19} /> SNAP PROOF</Link>}
-      </>
-    )}
-  </main>;
+          <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">GROW YOUR CIRCLE</p>
+                <p className="mt-1 text-sm font-bold">Bring one more person in</p>
+              </div>
+              <PlusCircle size={19} className="text-lime" />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-zinc-500">Invite people you trust. Squads stay small so everyone can be seen.</p>
+            <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            {myMembership?.role === "owner" && (
+              <SquadDiscoveryControls
+                squadId={squad.id}
+                initiallyPublic={Boolean(squad.is_public)}
+                initialCategory={squad.category || "Builders"}
+              />
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center gap-2 text-lime"><Users size={18} /><h2 className="text-sm font-bold text-white">Create your squad</h2></div>
+            <p className="mt-2 text-xs leading-5 text-zinc-500">Choose a habit, set a deadline, and invite people to keep you accountable.</p>
+            <form action={createSquadAction} className="mt-4 space-y-3">
+              <input name="name" required minLength={2} maxLength={48} placeholder="Squad name" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />
+              <select name="duration" defaultValue="30" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
+              <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />
+              <label className="block text-[10px] text-zinc-500">Daily check-in deadline <select name="deadline" defaultValue="23" className="ml-2 rounded-lg border border-white/10 bg-black/30 p-2 text-sm text-white">{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</select></label>
+              <button className="w-full rounded-xl bg-lime py-3.5 text-sm font-extrabold text-black">Create squad</button>
+            </form>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <h2 className="text-sm font-bold">Join with an invite code</h2>
+            <form action={joinSquadAction} className="mt-4 space-y-3">
+              <input name="code" required minLength={6} maxLength={6} defaultValue={inviteCode} placeholder="6-CHARACTER CODE" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 font-mono uppercase tracking-[.2em]" />
+              <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm" />
+              <button className="w-full rounded-xl border border-white/15 py-3.5 text-sm font-bold text-white">Join squad</button>
+            </form>
+          </div>
+        </section>
+      )}
+
+      <Link href={mineToday ? "#home-feed" : "/verify"} className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-[360px] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl bg-lime px-5 py-3.5 text-sm font-black text-black shadow-[0_12px_36px_rgba(163,230,53,.22)] transition active:scale-[.98] md:bottom-6 md:left-auto md:right-[360px] md:w-auto md:translate-x-0">
+        <Camera size={17} /> {mineToday ? "View today's proof" : "+ Snap Daily Proof"}
+      </Link>
+    </main>
+  );
 }

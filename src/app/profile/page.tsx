@@ -39,11 +39,12 @@ export default async function ProfilePage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const [profileResult, preferencesResult, countResult, proofResult] = await Promise.all([
+  const [profileResult, preferencesResult, countResult, proofResult, milestoneResult] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     db.from("daily_proofs").select("id,image_url,proof_date,xp_earned").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
+    db.from("user_milestones").select("milestone_key,unlocked_at").eq("user_id", user.id).order("unlocked_at", { ascending: true }),
   ]);
 
   if (!profileResult.data) redirect("/auth");
@@ -115,6 +116,33 @@ export default async function ProfilePage() {
           <ShieldCheck size={16} className="text-sky-400" />
           <p className="mt-3 text-xl font-black">{countResult.count ?? 0}</p>
           <p className="mt-1 text-[9px] leading-4 text-zinc-500">Vows kept</p>
+        </div>
+      </section>
+
+      <section className="surface-card rounded-2xl p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold">Milestone shelf</h2>
+            <p className="mt-1 text-[10px] text-zinc-500">Earned through consistent daily check-ins.</p>
+          </div>
+          <Trophy size={17} className="text-[#D95D39]" />
+        </div>
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          {([
+            ["DAY_7", "Day 7"],
+            ["DAY_14", "Day 14"],
+            ["DAY_30", "Day 30"],
+            ["DAY_100", "Day 100"],
+          ] as const).map(([key, label]) => {
+            const unlocked = (milestoneResult.data ?? []).some((milestone) => milestone.milestone_key === key);
+            return (
+              <div key={key} className={"rounded-xl border p-2 text-center " + (unlocked ? "border-[#D95D39]/30 bg-[#D95D39]/[0.08]" : "border-white/[0.06] bg-white/[0.02]")}>
+                <Trophy size={17} className={"mx-auto " + (unlocked ? "text-[#D95D39]" : "text-zinc-700")} />
+                <p className={"mt-2 text-[10px] font-bold " + (unlocked ? "text-[#F08A6B]" : "text-zinc-600")}>{label}</p>
+                <p className="mt-1 text-[8px] font-semibold text-zinc-600">{unlocked ? "UNLOCKED" : "LOCKED"}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 

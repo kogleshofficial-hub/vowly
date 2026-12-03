@@ -28,6 +28,7 @@ export interface VowlyPreferences {
   show_deadline_countdown: boolean;
   daily_deadline_hour: number;
   reminders_enabled: boolean;
+  timezone?: string;
 }
 
 export interface VowlyProfileSettings {

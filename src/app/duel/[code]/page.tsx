@@ -1,8 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowRight, Flame, ShieldCheck, Users, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { UserAvatar } from "@/components/ui/UserAvatar";
 
 type DuelInvite = {
   invite_code: string;
@@ -59,7 +59,11 @@ export default async function DuelInvitePage({
 
             <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="rounded-2xl border border-zinc-700 bg-black/30 p-4">
-                <UserAvatar name={invite.challenger_name} avatarUrl={invite.challenger_avatar} size={66} />
+                <div className="mx-auto flex h-[66px] w-[66px] items-center justify-center overflow-hidden rounded-full border border-white/10 bg-zinc-800 text-xl font-black text-lime">
+                  {invite.challenger_avatar
+                    ? <Image src={invite.challenger_avatar} alt="" width={66} height={66} unoptimized className="h-full w-full object-cover" />
+                    : invite.challenger_name.slice(0, 1).toUpperCase()}
+                </div>
                 <p className="mt-3 truncate text-sm font-bold">{invite.challenger_name}</p>
                 <p className="mt-1 inline-flex items-center justify-center gap-1 text-[10px] text-amber"><Flame size={12} /> {invite.challenger_streak} day streak</p>
               </div>

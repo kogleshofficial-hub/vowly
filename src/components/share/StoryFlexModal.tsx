@@ -10,6 +10,7 @@ type Props = {
   squadName: string;
   capturedAt?: string | null;
   squadStatus?: string;
+  captureQualityPassed?: boolean;
   autoOpen?: boolean;
 };
 
@@ -76,7 +77,7 @@ function drawStory(
   context.fillText((props.habitTitle || "My daily habit").trim().slice(0, 44), 94, 1450, 860);
   context.fillStyle = "rgba(250,249,246,0.86)";
   context.font = "700 27px Arial, Helvetica, sans-serif";
-  context.fillText("VERIFIED LIVE · " + time, 94, 1515, 860);
+  context.fillText((props.captureQualityPassed ? "VERIFIED LIVE · " : "CHECK-IN PHOTO · ") + time, 94, 1515, 860);
   context.fillText((props.squadStatus || "Squad check-in recorded").slice(0, 48), 94, 1575, 860);
   context.fillStyle = "rgba(250,249,246,0.66)";
   context.font = "600 25px Arial, Helvetica, sans-serif";
@@ -142,7 +143,7 @@ export function StoryFlexModal(props: Props) {
           image.src = objectUrl;
         });
         if (!cancelled && canvasRef.current) {
-          drawStory(canvasRef.current, image, { proofId, streak, habitTitle, squadName, capturedAt, squadStatus }, liveTime(capturedAt));
+          drawStory(canvasRef.current, image, { proofId, streak, habitTitle, squadName, capturedAt, squadStatus, captureQualityPassed: props.captureQualityPassed }, liveTime(capturedAt));
         }
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not create the Story card.");
@@ -203,7 +204,7 @@ export function StoryFlexModal(props: Props) {
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-black tracking-[.16em] text-[#D95D39]">VOWLY · STORY FLEX</p>
-                <p className="mt-1 text-[10px] text-[#525866]">Your verified photo, streak and squad check-in.</p>
+                <p className="mt-1 text-[10px] text-[#525866]">Your check-in photo, streak and squad update.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close Story card" className="rounded-full border border-[#111315]/10 p-2 text-[#525866]"><X size={16} /></button>
             </div>

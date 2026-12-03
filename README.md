@@ -1,36 +1,48 @@
 # VOWLY
 
-VOWLY is a mobile-first accountability product for small habit squads of up to four people. Phase 1 is deliberately free. There are no deposits, payouts, forfeitures, escrow, subscriptions or real-money stakes.
+VOWLY is a mobile-first habit accountability app for small squads of up to four people. Phase 1 is free: no deposits, payouts, forfeitures, escrow, subscriptions or real-money stakes.
 
 ## Stack
 - Next.js App Router and TypeScript
 - Tailwind CSS, Framer Motion and lucide-react
-- Supabase Auth, Postgres and private Storage
-- Optional Gemini 2.5 Flash relevance assessment
+- Supabase Auth, PostgreSQL and private Storage
+- Optional Gemini 2.5 Flash image relevance assessment
+- Vercel production deployment
+
+## Core product behavior
+- Email/password and Google OAuth entry points. Google remains disabled until the project owner supplies Google OAuth credentials in Supabase.
+- Create or join a 2–4 member squad using a six-character invite code.
+- Personal habit check-ins through browser camera capture. The UI does not offer gallery upload.
+- The AI step is an image relevance assessment only. It cannot prove that an activity happened or that the image is authentic. With no Gemini key and server-only service role key, a submission is stored as an unassessed check-in and awards 0 XP.
+- Squad proof photos remain private. Other members' images become accessible only after the viewer has submitted a check-in for that same squad and date.
+- Shared squad streaks grow when all active members check in. Personal streaks and earned progress are never erased because of another member.
+- Authenticated global leaderboard shows display name, avatar, XP, streak and tier only.
+- Random-token public share cards disclose only the check-in summary: display name, earned XP, date, current streak, tier and whether AI relevance assessment ran. They never publish proof images, email addresses or habit titles.
+- 9:16 share cards can be exported to PNG in the browser.
+- Invite links can be copied or shared through WhatsApp and Telegram.
+- Deadline countdown and browser reminder work while the dashboard is open. They are not background push notifications.
 
 ## Deploy and configure
-1. Use a dedicated Supabase project. Never point VOWLY at another product's database.
-2. Apply `supabase/schema.sql`, then every file in `supabase/migrations` in filename order.
+1. Use the dedicated VOWLY Supabase project. Never point VOWLY at another product's database.
+2. Apply `supabase/schema.sql`, then every migration in `supabase/migrations` in filename order.
 3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel.
-4. Optional AI assessment requires `GEMINI_API_KEY` and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never prefix the service key with `NEXT_PUBLIC_` or expose it to client code.
-5. Configure Supabase Auth Site URL and redirect URLs for your Vercel domain, including `/auth/callback`. Enable Google OAuth only after configuring its provider credentials in Supabase.
-6. Set `NEXT_PUBLIC_APP_URL` to the canonical production URL. Keep `ENABLE_STAKES_MODE=false`.
-7. Install dependencies and run `npm run typecheck` and `npm run build`.
+4. Optional AI relevance assessment and trusted XP awards require `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Both are server-only. Never prefix the service key with `NEXT_PUBLIC_`.
+5. Set Supabase Auth Site URL to the canonical Vercel origin and allow the exact `/auth/callback` redirect URL. Add Google OAuth credentials only after creating the OAuth client in Google Cloud and configuring the Supabase Google provider.
+6. Keep `ENABLE_STAKES_MODE=false`. The database also enforces Phase 1 money restrictions independently of this flag.
+7. Run `npm run typecheck` and `npm run build` before release.
 
-## Phase 1 behavior
-- Squads support 2–4 active members, one active squad per user, and 7/14/30-day cycles.
-- Proof images are stored in a private bucket. The current UI captures from the camera and does not expose a gallery picker.
-- Without both Gemini and the server-only Supabase service key, submissions are recorded as unverified check-ins and award 0 XP.
-- Even with AI enabled, image assessment is only a weak relevance signal. It cannot establish that a habit was completed or that a photo is authentic.
-- The database rejects paid-mode squads and blocks all ledger mutations. Do not enable money features in Phase 1.
-- Peer identity is limited to basic squad information. Proof image reads are restricted to the uploader.
+## Security notes
+- Row Level Security is enabled on application tables.
+- Squad creation/joining use narrowly scoped RPCs. Their privileged helpers live in the unexposed `private` schema; exposed RPC wrappers are security-invoker functions.
+- Client proof insertion is restricted to unverified records with zero XP. Trusted XP writes require server-side credentials.
+- Proof image Storage bucket is private. Signed access is short-lived and squadmate access depends on the viewer's own daily check-in.
+- Public share cards are token-based and return only non-sensitive summary fields.
+- The stakes ledger is inaccessible in Phase 1. Database triggers deny ledger mutations and squad constraints reject paid-mode records.
 
-## Security model
-- Row Level Security is enabled on all application tables.
-- Squad creation and joining use narrowly scoped RPCs with membership/capacity checks.
-- Public profile access is not granted. A security-invoker peer view uses private helper functions for membership checks.
-- Client proof inserts are restricted to unverified records with zero XP. Trusted XP is server-only.
-- Service credentials must remain in server-side environment variables.
-
-## Known release boundaries
-The current release includes the landing page, email/password auth entry, Google OAuth entry (provider setup required), squad creation/joining, roster, camera proof capture, optional server-side assessment, and a private 9:16 share-card route. Public share links, one-tap image export, a full global leaderboard, deadline notifications, moderation tooling, formal privacy/legal review, and production monitoring are not yet implemented. Do not market these as shipped features.
+## Outstanding owner configuration / release operations
+- Google OAuth Client ID/Secret and Supabase redirect allow-list must be configured by the project owner.
+- Add `GEMINI_API_KEY` and the server-only `SUPABASE_SERVICE_ROLE_KEY` through Vercel's encrypted environment-variable settings to activate optional assessment and XP awards.
+- Enable Supabase leaked-password protection in Auth settings.
+- Browser reminders do not replace production push notifications. Push requires a push service, VAPID keys and a permission/retention design.
+- Review npm audit findings and keep dependencies on supported release lines.
+- Complete privacy policy, terms, retention/deletion flows, incident response, abuse reporting and security review before a broad public release.

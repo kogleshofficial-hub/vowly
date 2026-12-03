@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowLeft, Flame, Trophy } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+
+type Leader = {
+  rank_position: number;
+  username: string;
+  avatar_url: string | null;
+  xp_points: number;
+  current_streak: number;
+  rank_tier: string;
+  is_current_user: boolean;
+};
+
+export default async function LeaderboardPage() {
+  const db = await createClient();
+  if (!db) redirect("/auth");
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/auth");
+
+  const { data, error } = await db.rpc("get_global_leaderboard");
+  const entries = (data ?? []) as Leader[];
+  return <main className="mx-auto min-h-screen max-w-md border-x border-zinc-800/80 px-5 pb-10">
+    <header className="flex items-center justify-between py-6">
+      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-zinc-400"><ArrowLeft size={16} /> Dashboard</Link>
+      <span className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></span>
+    </header>
+    <div className="mt-8 flex items-center gap-3"><div className="rounded-xl bg-lime/10 p-3 text-lime"><Trophy size={24} /></div><div><p className="text-xs font-bold tracking-[.16em] text-lime">COMMUNITY</p><h1 className="text-3xl font-black">Global leaderboard</h1></div></div>
+    <p className="mt-3 text-sm leading-6 text-zinc-500">A snapshot of earned XP and consistency. Rankings are optional context, not a measure of personal worth.</p>
+    {error ? <p role="alert" className="mt-6 rounded-xl border border-red-500/30 p-4 text-sm text-red-300">Leaderboard is temporarily unavailable.</p> :
+      entries.length === 0 ? <p className="panel mt-6 rounded-2xl p-5 text-sm text-zinc-400">No rankings yet. Complete a check-in to begin.</p> :
+      <div className="mt-7 space-y-2">{entries.map((entry) => <div key={entry.rank_position} className={`flex items-center gap-3 rounded-2xl border p-4 ${entry.is_current_user ? "border-lime/40 bg-lime/5" : "border-zinc-800 bg-panel"}`}>
+        <span className="w-7 text-center font-mono text-sm font-bold text-zinc-500">#{entry.rank_position}</span>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-800 font-bold text-lime">{entry.avatar_url ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" /> : entry.username.slice(0, 1).toUpperCase()}</div>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{entry.username}{entry.is_current_user ? " · You" : ""}</p><p className="mt-1 text-[11px] text-zinc-500">{entry.rank_tier} · {entry.current_streak} day streak</p></div>
+        <div className="text-right"><p className="font-mono text-sm font-bold text-lime">{entry.xp_points}</p><p className="text-[9px] text-zinc-600">XP</p></div>
+        {entry.rank_position === 1 && <Flame className="text-amber" size={16} />}
+      </div>)}</div>}
+    <p className="mt-6 text-center text-[11px] leading-5 text-zinc-600">Only display name, avatar, XP, streak and rank are shown. Email and proof photos are never displayed here.</p>
+  </main>;
+}

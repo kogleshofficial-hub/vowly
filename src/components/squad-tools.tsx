@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Bell, Check, Copy, Send } from "lucide-react";
+
+type InviteButtonsProps = { code: string; squadName: string };
+export function InviteButtons({ code, squadName }: InviteButtonsProps) {
+  const [copied, setCopied] = useState(false);
+  function inviteUrl() {
+    return `${window.location.origin}/auth?invite=${encodeURIComponent(code)}`;
+  }
+  async function copyInvite() {
+    const url = inviteUrl();
+    try {
+      await navigator.clipboard.writeText(`Join my VOWLY squad “${squadName}” with code ${code}: ${url}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+  function shareVia(service: "whatsapp" | "telegram") {
+    const url = inviteUrl();
+    const text = `Join my VOWLY squad “${squadName}”. Use invite code ${code}.`;
+    const target = service === "whatsapp"
+      ? `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`
+      : `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+    window.open(target, "_blank", "noopener,noreferrer");
+  }
+  return <div className="mt-3 grid grid-cols-3 gap-2">
+    <button onClick={copyInvite} className="inline-flex items-center justify-center gap-1 rounded-xl bg-lime py-3 text-xs font-bold text-ink">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy invite"}</button>
+    <button onClick={() => shareVia("whatsapp")} className="rounded-xl border border-zinc-700 py-3 text-xs font-semibold">WhatsApp</button>
+    <button onClick={() => shareVia("telegram")} className="inline-flex items-center justify-center gap-1 rounded-xl border border-zinc-700 py-3 text-xs font-semibold"><Send size={13} /> Telegram</button>
+  </div>;
+}
+
+type DeadlineTickerProps = { deadlineHour: number; completed: boolean };
+export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps) {
+  const [now, setNow] = useState<number | null>(null);
+  const notified = useRef<string | null>(null);
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    update();
+    const timer = window.setInterval(update, 1000);
+    if ("Notification" in window) setPermission(Notification.permission);
+    else setPermission("unsupported");
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const deadline = now === null ? null : (() => {
+    const date = new Date(now);
+    date.setHours(deadlineHour, 0, 0, 0);
+    return date.getTime();
+  })();
+  const remaining = deadline === null || now === null ? null : deadline - now;
+  const expired = remaining !== null && remaining <= 0;
+  const seconds = remaining === null ? 0 : Math.max(0, Math.floor(remaining / 1000));
+  const countdown = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}m ${String(seconds % 60).padStart(2, "0")}s`;
+
+  useEffect(() => {
+    if (completed || remaining === null || remaining <= 0 || remaining > 30 * 60 * 1000 || permission !== "granted") return;
+    const today = new Date().toLocaleDateString("en-CA");
+    if (notified.current === today) return;
+    notified.current = today;
+    new Notification("VOWLY check-in reminder", { body: "Your daily check-in window is nearing its end. You can still make time for your habit." });
+  }, [completed, permission, remaining]);
+
+  async function enableReminder() {
+    if (!("Notification" in window)) {
+      setPermission("unsupported");
+      return;
+    }
+    const result = await Notification.requestPermission();
+    setPermission(result);
+  }
+
+  return <section className="mt-4 rounded-2xl border border-amber/20 bg-amber/5 p-4">
+    <div className="flex items-center justify-between">
+      <span className="text-[11px] font-bold tracking-[.16em] text-amber">TODAY&apos;S CHECK-IN WINDOW</span>
+      {completed ? <span className="text-xs font-semibold text-lime">Completed</span> : <span className="font-mono text-[10px] text-zinc-400">LOCAL TIME</span>}
+    </div>
+    {completed ? <p className="mt-2 text-sm text-zinc-300">Your check-in is in. Your personal progress is saved.</p> :
+      expired ? <p className="mt-2 text-sm text-zinc-300">Today&apos;s target time has passed. You can still check in and keep moving.</p> :
+      <><p className="mt-2 font-mono text-2xl font-bold tabular-nums text-amber">{countdown}</p><p className="mt-1 text-xs text-zinc-500">Time remaining until your selected daily deadline.</p></>}
+    {!completed && !expired && permission !== "granted" && permission !== "unsupported" &&
+      <button onClick={enableReminder} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300"><Bell size={14} /> Enable browser reminder</button>}
+    {permission === "granted" && !completed && <p className="mt-2 text-[10px] text-zinc-600">Reminder works while VOWLY is open in this browser.</p>}
+    {permission === "unsupported" && <p className="mt-2 text-[10px] text-zinc-600">Browser notifications are unavailable on this device.</p>}
+  </section>;
+}

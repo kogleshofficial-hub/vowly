@@ -110,7 +110,9 @@ export function StoryFlexModal(props: Props) {
   const { autoOpen, proofId, streak, habitTitle, squadName, capturedAt, squadStatus } = props;
 
   useEffect(() => {
-    if (autoOpen) setOpen(true);
+    if (!autoOpen) return;
+    const frame = window.requestAnimationFrame(() => setOpen(true));
+    return () => window.cancelAnimationFrame(frame);
   }, [autoOpen]);
 
   useEffect(() => {
@@ -136,7 +138,7 @@ export function StoryFlexModal(props: Props) {
           image.src = objectUrl;
         });
         if (!cancelled && canvasRef.current) {
-          drawStory(canvasRef.current, image, { proofId, streak, habitTitle, squadName, capturedAt, squadStatus, autoOpen }, liveTime(capturedAt));
+          drawStory(canvasRef.current, image, { proofId, streak, habitTitle, squadName, capturedAt, squadStatus }, liveTime(capturedAt));
         }
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not create the Story card.");
@@ -145,8 +147,11 @@ export function StoryFlexModal(props: Props) {
       }
     }
 
-    void render();
+    const frame = window.requestAnimationFrame(() => {
+      void render();
+    });
     return () => {
+      window.cancelAnimationFrame(frame);
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };

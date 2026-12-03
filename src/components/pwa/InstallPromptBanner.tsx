@@ -19,8 +19,9 @@ export function InstallPromptBanner() {
 
   useEffect(() => {
     let active = true;
+    let dismissedFromStorage = false;
     try {
-      if (window.localStorage.getItem("vowly:pwa-install-dismissed") === "1") setDismissed(true);
+      dismissedFromStorage = window.localStorage.getItem("vowly:pwa-install-dismissed") === "1";
     } catch {
       // Keep the prompt available if browser storage is restricted.
     }
@@ -32,8 +33,12 @@ export function InstallPromptBanner() {
     if ("serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
-    if (active && !standalone && appleMobile) setIsIOS(true);
-    if (active) setMounted(true);
+    const frame = window.requestAnimationFrame(() => {
+      if (!active) return;
+      setDismissed(dismissedFromStorage);
+      if (!standalone && appleMobile) setIsIOS(true);
+      setMounted(true);
+    });
 
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
@@ -48,6 +53,7 @@ export function InstallPromptBanner() {
     window.addEventListener("appinstalled", onInstalled);
     return () => {
       active = false;
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };

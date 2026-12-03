@@ -95,6 +95,7 @@ function drawCallOut(
 
 export function LastCallCardModal(props: Props) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
@@ -106,21 +107,34 @@ export function LastCallCardModal(props: Props) {
   const countdown = now === null ? "--:--:--" : countdownToMidnight(now);
 
   useEffect(() => {
-    if (!open) return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [open]);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
-    if (!open || !canvasRef.current || now === null) return;
-    try {
-      drawCallOut(canvasRef.current, props, countdown, targetUsername);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not prepare the call-out card.");
-    }
-  }, [open, now, countdown, props, targetUsername]);
+    if (!open || !mounted) return;
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      setNow(Date.now());
+      timer = window.setInterval(() => setNow(Date.now()), 1000);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [open, mounted]);
+
+  useEffect(() => {
+    if (!open || !mounted || !canvasRef.current || now === null) return;
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        if (canvasRef.current) drawCallOut(canvasRef.current, props, countdown, targetUsername);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not prepare the call-out card.");
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, mounted, now, countdown, props, targetUsername]);
 
   if (checkedInCount < 1 || pending.length < 1) return null;
 

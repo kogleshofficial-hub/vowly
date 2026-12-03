@@ -518,7 +518,7 @@ export default async function DashboardPage({
               <select name="duration" defaultValue="30" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
               <label className="block text-[10px] text-zinc-500">Squad mission
                 <select name="missionTag" defaultValue="Consistency" className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white">
-                  <option>Exam Grind</option><option>5AM Club</option><option>75 Hard</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
+                  <option>Exam Grind</option><option>5AM Club</option><option>75-Day Focus</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
                 </select>
               </label>
               <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />

@@ -66,6 +66,7 @@ export default function VerifyPage() {
   const stream = useRef<MediaStream | null>(null);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [busy, setBusy] = useState(false);
+  const [alreadyCheckedIn, setAlreadyCheckedIn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Outcome | null>(null);
@@ -111,10 +112,12 @@ export default function VerifyPage() {
         return;
       }
 
-      const [preferencesResult, membershipsResult, profileResult] = await Promise.all([
+      const today = new Date().toISOString().slice(0, 10);
+      const [preferencesResult, membershipsResult, profileResult, existingProofResult] = await Promise.all([
         db.from("profile_preferences").select("profile_visibility,primary_habit").eq("user_id", user.id).maybeSingle(),
         db.from("squad_members").select("squad_id,habit_title").eq("user_id", user.id).eq("status", "active").order("joined_at", { ascending: true }),
         db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),
+        db.from("daily_proofs").select("id").eq("user_id", user.id).eq("proof_date", today).limit(1).maybeSingle(),
       ]);
 
       if (!active) return;
@@ -144,6 +147,7 @@ export default function VerifyPage() {
       setSelectedHabitKey(options[0]?.key ?? "");
       setPostPublic(Boolean(preferencesResult.data?.profile_visibility));
       setCurrentStreak(profileResult.data?.current_streak ?? 0);
+      setAlreadyCheckedIn(Boolean(existingProofResult.data));
       if (options.length === 0) setError("Join an active squad before submitting a daily proof.");
       setLoadingSettings(false);
     }
@@ -235,7 +239,7 @@ export default function VerifyPage() {
   }
 
   async function capture() {
-    if (!video.current || busy) return;
+    if (!video.current || busy || alreadyCheckedIn) return;
     const selectedHabit = habitOptions.find((option) => option.key === selectedHabitKey);
     if (!selectedHabit) {
       setError("Choose a saved habit before taking your proof.");
@@ -287,6 +291,7 @@ export default function VerifyPage() {
       });
 
       const data = await response.json() as Outcome & { error?: string };
+      if (response.status === 409) setAlreadyCheckedIn(true);
       if (!response.ok) throw new Error(data.error ?? "Proof submission failed.");
       if (!data.captureQualityPassed || data.proofHash !== frame.proofHash) {
         throw new Error("The server could not confirm the camera image integrity check. Please retake it.");
@@ -473,6 +478,7 @@ export default function VerifyPage() {
       )}
 
       {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.05] p-3 text-xs text-red-300">{error}</p>}
+      {alreadyCheckedIn && !result && <Link href="/dashboard" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-lime/20 bg-lime/[0.06] px-4 text-xs font-bold text-lime">View today&apos;s check-in and Story Card</Link>}
 
       {result ? (
         <div className="mt-5 space-y-3">
@@ -483,6 +489,7 @@ export default function VerifyPage() {
               habitTitle={shareContext.habitTitle}
               squadName={shareContext.squadName}
               capturedAt={result.capturedAt}
+              captureQualityPassed={result.captureQualityPassed}
               squadStatus={shareContext.checkedInCount + "/" + shareContext.memberCount + " Checked In"}
               autoOpen
             />
@@ -500,8 +507,8 @@ export default function VerifyPage() {
       ) : mode === "camera" ? (
         <div className="mt-4 flex gap-3">
           <button type="button" onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-300" aria-label="Switch camera"><SwitchCamera size={20} /></button>
-          <button type="button" disabled={busy || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-sm disabled:opacity-50">
-            <Camera size={18} />{busy ? "Verifying vow..." : "Seal Today's Vow"}
+          <button type="button" disabled={busy || alreadyCheckedIn || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-sm disabled:opacity-50">
+            <Camera size={18} />{alreadyCheckedIn ? "Today's Vow Already Sealed" : busy ? "Verifying vow..." : "Seal Today's Vow"}
           </button>
         </div>
       ) : null}

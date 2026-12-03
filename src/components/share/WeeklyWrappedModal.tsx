@@ -85,11 +85,26 @@ function drawWrappedCard(canvas: HTMLCanvasElement, props: Props, ratio: "4:5" |
 
 export function WeeklyWrappedModal(props: Props) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [ratio, setRatio] = useState<"4:5" | "9:16">("4:5");
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const stats = useMemo(() => {
+    if (!mounted) {
+      return {
+        kept: 0,
+        total: props.members.length * 7,
+        percent: 0,
+        mvp: "Your squad",
+        matrix: props.members.slice(0, 4).map(() => Array.from({ length: 7 }, () => false)),
+        days: ["", "", "", "", "", "", ""],
+      };
+    }
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     const dates = Array.from({ length: 7 }, (_, index) => {
@@ -118,20 +133,20 @@ export function WeeklyWrappedModal(props: Props) {
       matrix,
       days: labels,
     };
-  }, [props.members, props.proofs]);
+  }, [mounted, props.members, props.proofs]);
 
   function renderCard() {
-    if (canvasRef.current) drawWrappedCard(canvasRef.current, props, ratio, stats);
+    if (mounted && canvasRef.current) drawWrappedCard(canvasRef.current, props, ratio, stats);
   }
 
   useEffect(() => {
-    if (open && canvasRef.current) drawWrappedCard(canvasRef.current, props, ratio, stats);
-  }, [open, ratio, stats, props]);
+    if (open && mounted && canvasRef.current) drawWrappedCard(canvasRef.current, props, ratio, stats);
+  }, [open, mounted, ratio, stats, props]);
 
   function download() {
     renderCard();
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!mounted || !canvas) return;
     canvas.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);

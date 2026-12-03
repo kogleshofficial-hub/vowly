@@ -40,7 +40,7 @@ function drawCover(
 function drawStoryCard(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
-  props: Props,
+  props: Pick<Props, "streak" | "habitTitle" | "squadName" | "multiplier">,
 ) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas is unavailable in this browser.");
@@ -159,12 +159,10 @@ export function StreakShareModal(props: Props) {
         });
         if (!cancelled && canvasRef.current) {
           drawStoryCard(canvasRef.current, image, {
-            proofId: props.proofId,
             streak: props.streak,
             habitTitle: props.habitTitle,
             squadName: props.squadName,
             multiplier: props.multiplier,
-            initialToken: props.initialToken,
           });
         }
       } catch (cause) {

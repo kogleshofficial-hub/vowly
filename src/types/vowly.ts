@@ -21,6 +21,7 @@ export interface VowlyPreferences {
   user_id?: string;
   display_name: string;
   bio: string;
+  primary_habit: string;
   avatar_accent: AccentColor;
   profile_visibility: boolean;
   auto_blur_squad_proofs: boolean;
@@ -29,9 +30,24 @@ export interface VowlyPreferences {
   reminders_enabled: boolean;
 }
 
+export interface VowlyProfileSettings {
+  displayName: string;
+  username: string;
+  bio: string;
+  avatarUrl: string | null;
+  primaryHabit: string;
+  isPublic: boolean;
+  blurProofs: boolean;
+  deadlineHour: number;
+  avatarAccent: AccentColor;
+  showDeadlineCountdown: boolean;
+  remindersEnabled: boolean;
+}
+
 export interface VowlySquadMember {
   userId: string;
   username: string;
+  displayName?: string;
   avatarUrl: string | null;
   habitTitle: string;
   verifiedToday: boolean;

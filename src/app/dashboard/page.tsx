@@ -40,6 +40,23 @@ export default async function DashboardPage({ searchParams }: {
   const profile = profileData as Profile | null;
   if (!profile) return <main className="mx-auto min-h-screen max-w-md p-6 text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
 
+  const { data: latestNudge } = await db.from("squad_nudges")
+    .select("id,squad_id,sender_id,created_at")
+    .eq("recipient_id", user.id)
+    .is("read_at", null)
+    .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  let nudgeSenderName = "";
+  if (latestNudge) {
+    const { data: nudgePeer } = await db.from("squad_peer_profiles")
+      .select("username,display_name")
+      .eq("user_id", latestNudge.sender_id)
+      .maybeSingle();
+    nudgeSenderName = nudgePeer?.display_name || nudgePeer?.username || "A teammate";
+  }
+
   const { data: membership } = await db.from("squad_members")
     .select("squad_id")
     .eq("user_id", user.id)
@@ -123,6 +140,9 @@ export default async function DashboardPage({ searchParams }: {
     </header>
 
     {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-300">{errorMessage}</p>}
+    {latestNudge && squad?.id === latestNudge.squad_id && !mine && (
+      <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
+    )}
 
     <div className="panel flex items-center justify-between rounded-2xl p-4">
       <div><p className="text-xs text-zinc-500">YOUR STREAK</p><p className="mt-1 text-2xl font-black">{profile.current_streak}<span className="ml-2 text-sm font-medium text-zinc-500">days</span></p></div>
@@ -182,6 +202,7 @@ export default async function DashboardPage({ searchParams }: {
               <div className="flex justify-between"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 font-bold text-lime">{member.profile?.username?.[0]?.toUpperCase() ?? "V"}</div><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${proof ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber"}`}>{proof ? "CHECKED IN" : "PENDING"}</span></div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-semibold">{member.profile?.username ?? "Squad member"}</p>{member.profile?.username?.toLowerCase() === "koglesh" && <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>}</div>
               <p className="mt-1 line-clamp-2 min-h-8 text-xs text-zinc-500">{member.habit_title}</p>
+              {!proof && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
             </div>;
           })}
         </div>
@@ -207,6 +228,16 @@ export default async function DashboardPage({ searchParams }: {
                     </div>
                     {proof.captured_at && <p className="text-[9px] text-zinc-600">{new Date(proof.captured_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · SHA-256 recorded</p>}
                     <VouchButton proofId={proof.id} initialCount={proof.vouch_count ?? 0} initiallyVouched={proof.vouched_by_me ?? false} isOwnProof={proof.user_id === user.id} />
+                    {proof.user_id === user.id && proof.capture_quality_passed && (
+                      <StreakShareModal
+                        proofId={proof.id}
+                        streak={profile.current_streak}
+                        habitTitle={members.find((member) => member.user_id === user.id)?.habit_title || "My daily habit"}
+                        squadName={squad.name}
+                        multiplier={Number(squad.multiplier)}
+                        initialToken={proof.share_enabled ? proof.share_token : null}
+                      />
+                    )}
                   </div>
                 </div>)}
               </div>
@@ -224,6 +255,13 @@ export default async function DashboardPage({ searchParams }: {
           <p className="mt-2 text-xs leading-5 text-zinc-500">Share this code with people you trust. Squads are limited to four active members.</p>
           <div className="mt-3 rounded-xl bg-ink px-3 py-3 text-center font-mono text-xl font-bold tracking-[.28em] text-lime">{squad.invite_code}</div>
           <InviteButtons code={squad.invite_code} squadName={squad.name} />
+          {myMembership?.role === "owner" && (
+            <SquadDiscoveryControls
+              squadId={squad.id}
+              initiallyPublic={Boolean(squad.is_public)}
+              initialCategory={squad.category || "Builders"}
+            />
+          )}
         </section>
 
         {!mine && <Link href="/verify" className="fixed bottom-6 left-1/2 z-20 flex w-[calc(100%-2.5rem)] max-w-[calc(28rem-2.5rem)] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl bg-lime py-4 font-black text-ink shadow-glow active:scale-[.99]"><Camera size={19} /> SNAP PROOF</Link>}

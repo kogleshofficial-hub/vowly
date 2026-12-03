@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Share2, X } from "lucide-react";
 
 type Member = { userId: string; name: string };
@@ -11,6 +11,9 @@ const PAPER = "#FAF9F6";
 const INK = "#111315";
 const OCHRE = "#D95D39";
 const GREEN = "#15803D";
+const subscribeToNothing = () => () => {};
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
 
 function drawWrappedCard(canvas: HTMLCanvasElement, props: Props, ratio: "4:5" | "9:16", stats: {
   kept: number; total: number; percent: number; mvp: string; matrix: boolean[][]; days: string[];
@@ -85,15 +88,11 @@ function drawWrappedCard(canvas: HTMLCanvasElement, props: Props, ratio: "4:5" |
 
 export function WeeklyWrappedModal(props: Props) {
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToNothing, getMountedSnapshot, getServerMountedSnapshot);
   const [ratio, setRatio] = useState<"4:5" | "9:16">("4:5");
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
+ 
   const stats = useMemo(() => {
     if (!mounted) {
       return {

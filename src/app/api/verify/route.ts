@@ -96,7 +96,7 @@ export async function POST(request: Request) {
 
     // Re-decode and analyze the stored bytes on the server as a second quality gate.
     // This is a local image check and makes no external model/API request.
-    let pixelQuality;
+    let pixelQuality: ReturnType<typeof analyzePixelBuffer> | null = null;
     try {
       const decoded = decodeJpeg(Buffer.from(imageBytes), {
         useTArray: true,
@@ -105,12 +105,15 @@ export async function POST(request: Request) {
         maxResolutionInMP: 8,
         maxMemoryUsageInMB: 96
       });
+      if (decoded.width < 240 || decoded.height < 240) {
+        return NextResponse.json({ error: "The camera image is too small. Use a higher-resolution camera." }, { status: 422 });
+      }
       pixelQuality = analyzePixelBuffer(decoded.data, decoded.width, decoded.height);
     } catch {
       return NextResponse.json({ error: "The JPEG could not be decoded. Please retake the camera photo." }, { status: 415 });
     }
 
-    if (!pixelQuality.passed) {
+    if (!pixelQuality || !pixelQuality.passed) {
       return NextResponse.json({
         error: pixelQuality.message ?? "The camera image did not pass the quality check."
       }, { status: 422 });

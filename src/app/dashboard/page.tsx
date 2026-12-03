@@ -9,6 +9,7 @@ import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
 import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
 import { MilestoneShareBar } from "@/components/share/MilestoneShareBar";
+import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
 import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
 import { InstallPromptBanner } from "@/components/pwa/InstallPromptBanner";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
@@ -229,6 +230,13 @@ export default async function DashboardPage({
   }
 
   const today = new Date().toISOString().slice(0, 10);
+  const yesterdayDate = new Date();
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterdayKey = yesterdayDate.toISOString().slice(0, 10);
+  const weekStartDate = new Date();
+  weekStartDate.setUTCHours(0, 0, 0, 0);
+  weekStartDate.setUTCDate(weekStartDate.getUTCDate() - 6);
+  const weekStartKey = weekStartDate.toISOString().slice(0, 10);
   const { data: rawFeed, error: feedError } = await db.rpc("get_vowly_proof_feed", {
     p_squad_id: squad?.id ?? null,
     p_public_only: false,
@@ -236,6 +244,7 @@ export default async function DashboardPage({
   });
 
   const rawEntries = ((rawFeed ?? []) as ProofFeedItem[]).filter((entry) => !squad || entry.squad_id === squad.id);
+  const weeklyProofs = rawEntries.filter((entry) => entry.proof_date >= weekStartKey && entry.proof_date <= today);
   const { data: vouchRows } = rawEntries.length > 0
     ? await db.from("proof_vouches").select("proof_id,witness_id").in("proof_id", rawEntries.map((entry) => entry.id))
     : { data: [] as { proof_id: string; witness_id: string }[] };
@@ -303,7 +312,7 @@ export default async function DashboardPage({
         <div>
           <p className="text-[10px] font-black tracking-[.2em] text-lime">VOWLY · HOME FEED</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight">{squad?.name ?? "Your daily promise"}</h1>
-          <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members" : "Build a steady routine with people beside you."}</p>
+          <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members · " + (squad.mission_tag || "Consistency") : "Build a steady routine with people beside you."}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-lime/15 bg-lime/[0.06] px-2.5 py-1.5 font-mono text-[10px] font-bold text-lime">{profile.xp_points} XP</span>
@@ -359,6 +368,20 @@ export default async function DashboardPage({
             <p className="mt-1 text-2xl font-black tabular-nums">{squad?.squad_streak ?? 0}<span className="ml-1 text-[10px] font-semibold text-zinc-500">days</span></p>
           </div>
         </div>
+        <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold text-zinc-400">Grace Shield</span>
+            <span title="Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day." className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2.5 py-1 text-[10px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3 Shields</span>
+          </div>
+          <p className="mt-1 text-[10px] leading-5 text-zinc-500">Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day.</p>
+          <div className="mt-2 grid grid-cols-7 gap-1" aria-label={(profile.consecutive_days_toward_shield ?? 0) + " of 7 days to next Grace Shield"}>
+            {Array.from({ length: 7 }, (_, index) => <span key={index} className={"h-1.5 rounded-full " + (index < (profile.consecutive_days_toward_shield ?? 0) ? "bg-[#D95D39]" : "bg-white/10")} />)}
+          </div>
+          <p className="mt-1 text-right font-mono text-[9px] tabular-nums text-zinc-500">{profile.consecutive_days_toward_shield ?? 0} / 7 days to next Grace Shield</p>
+        </div>
+        {profile.last_shield_used_date === yesterdayKey && (
+          <p role="status" className="mt-3 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-3 py-2.5 text-[10px] leading-5 text-[#F08A6B]">Grace Shield activated · Your streak was protected for yesterday. Keep showing up today.</p>
+        )}
         {squad && <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
           <span className="text-[10px] text-zinc-500">{checkedInCount}/{members.length} members checked in today</span>
           <span className="rounded-full border border-amber/15 bg-amber/[0.06] px-2.5 py-1 text-[9px] font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x squad multiplier</span>
@@ -454,13 +477,28 @@ export default async function DashboardPage({
           <section className="surface-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">GROW YOUR CIRCLE</p>
+                <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">SQUAD COMMAND</p>
                 <p className="mt-1 text-sm font-bold">Bring one more person in</p>
               </div>
               <PlusCircle size={19} className="text-lime" />
             </div>
             <p className="mt-2 text-xs leading-5 text-zinc-500">Invite people you trust. Squads stay small so everyone can be seen.</p>
             <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            <WeeklyWrappedModal
+              squadName={squad.name}
+              missionTag={squad.mission_tag || "Consistency"}
+              members={members.map((member) => ({
+                userId: member.user_id,
+                name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
+              }))}
+              proofs={weeklyProofs.map((proof) => ({
+                userId: proof.user_id,
+                proofDate: proof.proof_date,
+                respectCount: proof.respect_count,
+                fireCount: proof.fire_count,
+                lightningCount: proof.lightning_count,
+              }))}
+            />
             {myMembership?.role === "owner" && (
               <SquadDiscoveryControls
                 squadId={squad.id}
@@ -478,6 +516,11 @@ export default async function DashboardPage({
             <form action={createSquadAction} className="mt-4 space-y-3">
               <input name="name" required minLength={2} maxLength={48} placeholder="Squad name" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />
               <select name="duration" defaultValue="30" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>
+              <label className="block text-[10px] text-zinc-500">Squad mission
+                <select name="missionTag" defaultValue="Consistency" className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white">
+                  <option>Exam Grind</option><option>5AM Club</option><option>75 Hard</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
+                </select>
+              </label>
               <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />
               <label className="block text-[10px] text-zinc-500">Daily check-in deadline <select name="deadline" defaultValue="23" className="ml-2 rounded-lg border border-white/10 bg-black/30 p-2 text-sm text-white">{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</select></label>
               <button className="w-full rounded-xl bg-lime py-3.5 text-sm font-extrabold text-black">Create squad</button>

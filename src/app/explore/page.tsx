@@ -5,7 +5,6 @@ import { ExploreFeed } from "@/components/feed/ExploreFeed";
 import type { ProofFeedItem } from "@/components/feed/ProofCard";
 
 export const dynamic = "force-dynamic";
-const WINDOW_MS = 24 * 60 * 60 * 1000;
 const ARCHIVE_PAGE_SIZE = 20;
 
 async function withSignedImages(db: Awaited<ReturnType<typeof createClient>>, rows: ProofFeedItem[]) {
@@ -23,11 +22,9 @@ export default async function ExplorePage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const serverNow = Date.now();
-  const cutoff = new Date(serverNow - WINDOW_MS).toISOString();
   const [liveResult, archiveResult] = await Promise.all([
     db.rpc("get_vowly_public_proof_feed", {
-      p_since: cutoff,
+      p_since: "1970-01-01T00:00:00.000Z",
       p_before: null,
       p_search: null,
       p_limit: 40,
@@ -35,7 +32,7 @@ export default async function ExplorePage() {
     }),
     db.rpc("get_vowly_public_proof_feed", {
       p_since: null,
-      p_before: cutoff,
+      p_before: "1970-01-01T00:00:00.000Z",
       p_search: null,
       p_limit: ARCHIVE_PAGE_SIZE,
       p_offset: 0,
@@ -64,7 +61,6 @@ export default async function ExplorePage() {
         entries={liveEntries}
         archiveEntries={archiveEntries}
         currentUserId={user.id}
-        serverNow={serverNow}
         liveError={liveResult.error ? "The live public feed could not be loaded. No sample posts are shown." : undefined}
         archiveError={archiveResult.error ? "The archive could not be loaded." : undefined}
       />

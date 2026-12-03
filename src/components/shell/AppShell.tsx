@@ -22,6 +22,8 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { VowlyLogo } from "@/components/ui/VowlyLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { BetaFeedbackSection } from "@/components/beta/BetaFeedbackSection";
+import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
 import type { VowlyPreferences, VowlySquad } from "@/types/vowly";
 
@@ -314,6 +316,8 @@ function RightContextPanel({
         </Link>
       </section>
 
+      {BETA_FEEDBACK_ENABLED && <BetaFeedbackSection />}
+
       <div className="mt-auto rounded-xl border border-white/[0.06] p-3">
         <p className="text-[10px] leading-5 text-zinc-600">
           VOWLY · Prove Your Word
@@ -486,6 +490,12 @@ export function AppShell({
           </div>
 
           {children}
+
+          {BETA_FEEDBACK_ENABLED && (pathname === "/dashboard" || pathname === "/explore") && (
+            <div className="mt-6 xl:hidden">
+              <BetaFeedbackSection />
+            </div>
+          )}
 
           <footer className="mt-10 border-t border-white/[0.06] pt-4 text-center text-[10px] text-zinc-600">
             VOWLY · Prove Your Word · Built by Koglesh R. Murugan

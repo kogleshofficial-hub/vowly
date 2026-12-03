@@ -21,7 +21,7 @@ export type Squad = {
   squad_streak: number;
   multiplier: number;
   status: string;
-  mission_tag?: "Exam Grind" | "5AM Club" | "75 Hard" | "Fitness" | "Builder Sprint" | "Consistency";
+  mission_tag?: "Exam Grind" | "5AM Club" | "75-Day Focus" | "Fitness" | "Builder Sprint" | "Consistency";
   is_public?: boolean;
   category?: "Study & Exams" | "5AM Club" | "Fitness" | "Builders";
 };

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
-const missionTags = ["Exam Grind", "5AM Club", "75 Hard", "Fitness", "Builder Sprint", "Consistency"] as const;
+const missionTags = ["Exam Grind", "5AM Club", "75-Day Focus", "Fitness", "Builder Sprint", "Consistency"] as const;
 const createInput = z.object({
   name: z.string().trim().min(2).max(48),
   duration: z.coerce.number().refine((value) => [7, 14, 30].includes(value)),

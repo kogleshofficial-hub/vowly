@@ -11,6 +11,9 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
   authors: [{ name: "Koglesh R. Murugan" }],
   creator: "Koglesh R. Murugan",
+  verification: {
+    google: "LI6z3Avdq6RsVP2faZ6nlhcbRwvnMIdjJkrSBygvnZM",
+  },
   manifest: "/manifest.json",
   icons: {
     icon: [{ url: "/vowly-icon.svg", type: "image/svg+xml" }],

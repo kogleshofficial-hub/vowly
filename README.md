@@ -1,25 +1,36 @@
 # VOWLY
 
-VOWLY is a mobile-first habit accountability app for squads of up to four people. Phase 1 is free: no deposits, payouts, forfeitures, escrow or paid stakes.
+VOWLY is a mobile-first accountability product for small habit squads of up to four people. Phase 1 is deliberately free. There are no deposits, payouts, forfeitures, escrow, subscriptions or real-money stakes.
 
 ## Stack
-Next.js 14 App Router, TypeScript, Tailwind CSS, Supabase Auth/Postgres/Storage, optional Gemini 2.5 Flash.
+- Next.js App Router and TypeScript
+- Tailwind CSS, Framer Motion and lucide-react
+- Supabase Auth, Postgres and private Storage
+- Optional Gemini 2.5 Flash relevance assessment
 
-## Setup
-1. Create a dedicated Supabase project. Do not reuse a database belonging to another product.
-2. Apply `supabase/schema.sql`, then every migration in `supabase/migrations` in filename order.
-3. Configure `.env.local` from `.env.example`. Set the Supabase project URL, anon key and server-only service-role key. Never expose the service-role key to browser code.
-4. Set `GEMINI_API_KEY` to enable AI image assessment. Without it, users can record a non-verified check-in with zero XP.
-5. Configure Supabase Google OAuth and the redirect URL `https://YOUR_DOMAIN/auth/callback`.
-6. Run `npm install && npm run dev`.
+## Deploy and configure
+1. Use a dedicated Supabase project. Never point VOWLY at another product's database.
+2. Apply `supabase/schema.sql`, then every file in `supabase/migrations` in filename order.
+3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel.
+4. Optional AI assessment requires `GEMINI_API_KEY` and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never prefix the service key with `NEXT_PUBLIC_` or expose it to client code.
+5. Configure Supabase Auth Site URL and redirect URLs for your Vercel domain, including `/auth/callback`. Enable Google OAuth only after configuring its provider credentials in Supabase.
+6. Set `NEXT_PUBLIC_APP_URL` to the canonical production URL. Keep `ENABLE_STAKES_MODE=false`.
+7. Install dependencies and run `npm run typecheck` and `npm run build`.
 
-## Security
-- The proof-images bucket is private and per-user object reads are restricted.
-- Squad creation and joining use SECURITY DEFINER RPCs with membership and capacity checks.
-- Profiles expose private statistics only to the owner; a limited view exposes basic peer identity.
-- Direct client proof inserts cannot award XP. Verified XP requires the server-only service role and configured Gemini key.
-- Phase 1 database constraints reject paid-mode squads and all ledger writes.
-- Browser camera capture does not prove that an activity happened. AI output is a weak relevance signal, not a truth guarantee.
+## Phase 1 behavior
+- Squads support 2–4 active members, one active squad per user, and 7/14/30-day cycles.
+- Proof images are stored in a private bucket. The current UI captures from the camera and does not expose a gallery picker.
+- Without both Gemini and the server-only Supabase service key, submissions are recorded as unverified check-ins and award 0 XP.
+- Even with AI enabled, image assessment is only a weak relevance signal. It cannot establish that a habit was completed or that a photo is authentic.
+- The database rejects paid-mode squads and blocks all ledger mutations. Do not enable money features in Phase 1.
+- Peer identity is limited to basic squad information. Proof image reads are restricted to the uploader.
 
-## Current scope
-The app currently includes landing, email/password and Google OAuth entry, squad creation/joining, roster, camera capture, server-side AI assessment path and a private vertical share-card route. Social share exports, deadline reminders, a leaderboard and production operational monitoring remain future work.
+## Security model
+- Row Level Security is enabled on all application tables.
+- Squad creation and joining use narrowly scoped RPCs with membership/capacity checks.
+- Public profile access is not granted. A security-invoker peer view uses private helper functions for membership checks.
+- Client proof inserts are restricted to unverified records with zero XP. Trusted XP is server-only.
+- Service credentials must remain in server-side environment variables.
+
+## Known release boundaries
+The current release includes the landing page, email/password auth entry, Google OAuth entry (provider setup required), squad creation/joining, roster, camera proof capture, optional server-side assessment, and a private 9:16 share-card route. Public share links, one-tap image export, a full global leaderboard, deadline notifications, moderation tooling, formal privacy/legal review, and production monitoring are not yet implemented. Do not market these as shipped features.

@@ -15,6 +15,10 @@ type ProofWithImage = DailyProof & {
   signedUrl?: string;
   share_token?: string | null;
   share_enabled?: boolean;
+  proof_hash?: string | null;
+  captured_at?: string | null;
+  vouch_count?: number;
+  vouched_by_me?: boolean;
 };
 
 export default async function DashboardPage({ searchParams }: {

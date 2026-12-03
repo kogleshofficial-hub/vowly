@@ -177,7 +177,7 @@ export default async function SquadsPage() {
               <form action={updateSquadMissionTagAction} className="mt-4 flex flex-wrap items-center gap-2">
                 <input type="hidden" name="squadId" value={squad.id} />
                 <select name="missionTag" defaultValue={squad.mission_tag || "Consistency"} className="min-h-10 flex-1 rounded-xl border border-zinc-700 bg-black/20 px-3 text-xs text-zinc-200">
-                  <option>Exam Grind</option><option>5AM Club</option><option>75 Hard</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
+                  <option>Exam Grind</option><option>5AM Club</option><option>75-Day Focus</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
                 </select>
                 <button type="submit" className="min-h-10 rounded-xl border border-[#D95D39]/30 bg-[#D95D39]/10 px-3 text-xs font-bold text-[#F08A6B]">Save mission</button>
               </form>

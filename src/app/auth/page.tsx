@@ -7,7 +7,12 @@ import { createClient } from "@/lib/supabase/client";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 function inviteDestination() {
-  const code = new URLSearchParams(window.location.search).get("invite");
+  const params = new URLSearchParams(window.location.search);
+  const duelCode = params.get("duel");
+  if (duelCode && /^[a-z0-9]{6}$/i.test(duelCode)) {
+    return `/duel/${encodeURIComponent(duelCode.toUpperCase())}/accept`;
+  }
+  const code = params.get("invite");
   return code && /^[a-z0-9]{6}$/i.test(code)
     ? `/dashboard?invite=${encodeURIComponent(code.toUpperCase())}`
     : "/dashboard";

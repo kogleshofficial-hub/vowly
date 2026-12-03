@@ -31,29 +31,42 @@ const DEFAULT_STATE: LocalStoreState = {
 
 const VowlyStoreContext = createContext<VowlyStoreValue | null>(null);
 
+function parseStoredState(raw: string | null): LocalStoreState {
+  if (!raw) return DEFAULT_STATE;
+  try {
+    const parsed = JSON.parse(raw) as Partial<LocalStoreState>;
+    return {
+      feedFilter:
+        parsed.feedFilter === "public" || parsed.feedFilter === "following"
+          ? parsed.feedFilter
+          : "squad",
+      previewUnlocked: parsed.previewUnlocked === true,
+    };
+  } catch {
+    return DEFAULT_STATE;
+  }
+}
+
 export function VowlyStoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LocalStoreState>(DEFAULT_STATE);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<LocalStoreState>;
-        setState({
-          feedFilter:
-            parsed.feedFilter === "public" || parsed.feedFilter === "following"
-              ? parsed.feedFilter
-              : "squad",
-          previewUnlocked: parsed.previewUnlocked === true,
-        });
+    // Defer browser storage hydration to the next task so the initial server and
+    // client render both use the same deterministic defaults.
+    const timer = window.setTimeout(() => {
+      try {
+        const storedState = parseStoredState(window.localStorage.getItem(STORAGE_KEY));
+        setState(storedState);
+      } catch {
+        setState(DEFAULT_STATE);
+      } finally {
+        setHydrated(true);
       }
-    } catch {
-      setState(DEFAULT_STATE);
-    } finally {
-      setHydrated(true);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -81,12 +94,7 @@ export function VowlyStoreProvider({ children }: { children: ReactNode }) {
       setPreviewUnlocked,
       setNotificationsOpen,
     }),
-    [
-      state,
-      notificationsOpen,
-      setFeedFilter,
-      setPreviewUnlocked,
-    ],
+    [state, notificationsOpen, setFeedFilter, setPreviewUnlocked],
   );
 
   return (

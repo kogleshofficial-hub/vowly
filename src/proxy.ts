@@ -32,7 +32,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/auth", request.url));
   }
   if (pathname === "/auth" && user) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    const invite = request.nextUrl.searchParams.get("invite");
+    const target = invite && /^[a-z0-9]{6}$/i.test(invite)
+      ? `/dashboard?invite=${encodeURIComponent(invite.toUpperCase())}`
+      : "/dashboard";
+    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return response;

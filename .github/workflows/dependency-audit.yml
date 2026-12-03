@@ -1,0 +1,39 @@
+name: VOWLY dependency audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Resolve dependencies and create lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+      - name: Run complete dependency audit
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const report=require("./npm-audit.json"); const summary=report.metadata?.vulnerabilities ?? {}; console.log(JSON.stringify(summary, null, 2)); if ((summary.total ?? 0) > 0) process.exit(1);'
+      - name: Upload dependency audit and lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vowly-audit-results
+          path: |
+            package-lock.json
+            npm-audit.json
+          if-no-files-found: ignore

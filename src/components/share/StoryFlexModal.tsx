@@ -160,7 +160,7 @@ export function StoryFlexModal(props: Props) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, proofId, streak, habitTitle, squadName, capturedAt, squadStatus]);
+  }, [open, proofId, streak, habitTitle, squadName, capturedAt, squadStatus, props.captureQualityPassed]);
 
   function download() {
     const canvas = canvasRef.current;

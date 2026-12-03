@@ -9,6 +9,16 @@ import { ProofShareControls } from "@/components/proof-share-controls";
 import { StoryFlexModal } from "@/components/share/StoryFlexModal";
 import { ArrowLeft, Camera, CheckCircle2, Compass, FileText, LockKeyhole, RefreshCw, SwitchCamera, X } from "lucide-react";
 
+function localDateKey(value: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
 type HabitOption = {
   key: string;
   squadId: string;
@@ -112,9 +122,14 @@ export default function VerifyPage() {
         return;
       }
 
-      const today = new Date().toISOString().slice(0, 10);
+      const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const { error: timezoneUpdateError } = await db.from("profile_preferences")
+        .update({ timezone: browserTimezone })
+        .eq("user_id", user.id);
+      if (timezoneUpdateError) console.warn("VOWLY could not save the browser timezone.", timezoneUpdateError);
+      const today = localDateKey(new Date());
       const [preferencesResult, membershipsResult, profileResult, existingProofResult] = await Promise.all([
-        db.from("profile_preferences").select("profile_visibility,primary_habit").eq("user_id", user.id).maybeSingle(),
+        db.from("profile_preferences").select("profile_visibility,primary_habit,timezone").eq("user_id", user.id).maybeSingle(),
         db.from("squad_members").select("squad_id,habit_title").eq("user_id", user.id).eq("status", "active").order("joined_at", { ascending: true }),
         db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),
         db.from("daily_proofs").select("id").eq("user_id", user.id).eq("proof_date", today).limit(1).maybeSingle(),
@@ -297,7 +312,7 @@ export default function VerifyPage() {
         throw new Error("The server could not confirm the camera image integrity check. Please retake it.");
       }
 
-      const proofDate = new Date().toISOString().slice(0, 10);
+      const proofDate = localDateKey(new Date());
       const [squadResult, profileResult, memberCountResult, checkedInResult] = await Promise.all([
         db.from("squads").select("name").eq("id", selectedHabit.squadId).maybeSingle(),
         db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),

@@ -31,14 +31,12 @@ export function ExploreFeed({
   entries,
   archiveEntries: initialArchiveEntries,
   currentUserId,
-  serverNow,
   liveError,
   archiveError,
 }: {
   entries: ProofFeedItem[];
   archiveEntries: ProofFeedItem[];
   currentUserId: string;
-  serverNow: number;
   liveError?: string;
   archiveError?: string;
 }) {
@@ -72,9 +70,8 @@ export function ExploreFeed({
 
   const refreshLive = useCallback(async (active: () => boolean = () => true) => {
     const db = createClient();
-    const cutoff = new Date(Date.now() - WINDOW_MS).toISOString();
     const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
-      p_since: cutoff,
+      p_since: "1970-01-01T00:00:00.000Z",
       p_before: null,
       p_search: null,
       p_limit: 40,
@@ -119,7 +116,7 @@ export function ExploreFeed({
         }
       });
 
-    void refreshLive(isActive);
+    const initialRefresh = window.setTimeout(() => void refreshLive(isActive), 0);
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshLive(isActive);
     }, 45000);
@@ -130,6 +127,7 @@ export function ExploreFeed({
 
     return () => {
       active = false;
+      window.clearTimeout(initialRefresh);
       window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisibility);
       void db.removeChannel(channel);
@@ -137,18 +135,18 @@ export function ExploreFeed({
   }, [currentUserId, mounted, refreshLive]);
 
   const visibleLive = useMemo(() => {
-    const currentTime = mounted ? now : serverNow;
+    const currentTime = mounted ? now : 0;
     return liveEntries
       .filter((entry) => new Date(entry.created_at).getTime() >= currentTime - WINDOW_MS)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [liveEntries, mounted, now, serverNow]);
+  }, [liveEntries, mounted, now]);
 
   const nextExpiry = visibleLive.reduce((earliest, entry) => {
     const expiry = new Date(entry.created_at).getTime() + WINDOW_MS;
     return Math.min(earliest, expiry);
   }, Number.POSITIVE_INFINITY);
   const countdown = mounted
-    ? formatClock(Number.isFinite(nextExpiry) ? nextExpiry - now : Math.max(0, serverNow + WINDOW_MS - now))
+    ? formatClock(Number.isFinite(nextExpiry) ? nextExpiry - now : WINDOW_MS)
     : "--:--:--";
 
   async function runArchiveSearch(event?: FormEvent<HTMLFormElement>, offset = 0) {
@@ -159,10 +157,9 @@ export function ExploreFeed({
 
     try {
       const db = createClient();
-      const cutoff = new Date(Date.now() - WINDOW_MS).toISOString();
       const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
         p_since: null,
-        p_before: cutoff,
+        p_before: "1970-01-01T00:00:00.000Z",
         p_search: archiveSearch.trim() || null,
         p_limit: ARCHIVE_PAGE_SIZE,
         p_offset: offset,

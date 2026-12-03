@@ -156,7 +156,7 @@ export default function Home() {
 
               <div className="mt-5 flex items-center justify-between border-t border-[#111315]/[0.08] pt-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#111315]">Today's squad progress</p>
+                  <p className="text-xs font-semibold text-[#111315]">Today&apos;s squad progress</p>
                   <p className="mt-1 text-[10px] text-[#868C98]">3 of 4 checked in</p>
                 </div>
                 <span className="font-mono text-sm font-bold tabular-nums text-[#15803D]">3/4</span>

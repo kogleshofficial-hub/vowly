@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { rankForXp, type Profile, type Squad, type SquadMember, type DailyProof } from "@/lib/types";
@@ -170,7 +171,7 @@ export default async function DashboardPage({ searchParams }: {
             <>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {proofs.map((proof) => <div key={proof.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-ink">
-                  {proof.signedUrl ? <img src={proof.signedUrl} alt="Private squad check-in" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
+                  {proof.signedUrl ? <Image src={proof.signedUrl} alt="Private squad check-in" width={512} height={512} unoptimized className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
                   <p className="truncate px-2 py-2 text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.username ?? "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p>
                 </div>)}
               </div>

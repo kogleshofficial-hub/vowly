@@ -157,7 +157,16 @@ export function StreakShareModal(props: Props) {
           image.onerror = () => reject(new Error("The proof photo could not be decoded."));
           image.src = objectUrl;
         });
-        if (!cancelled && canvasRef.current) drawStoryCard(canvasRef.current, image, props);
+        if (!cancelled && canvasRef.current) {
+          drawStoryCard(canvasRef.current, image, {
+            proofId: props.proofId,
+            streak: props.streak,
+            habitTitle: props.habitTitle,
+            squadName: props.squadName,
+            multiplier: props.multiplier,
+            initialToken: props.initialToken,
+          });
+        }
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not create the story card.");
       } finally {

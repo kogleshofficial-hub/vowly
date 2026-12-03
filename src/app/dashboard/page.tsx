@@ -9,6 +9,8 @@ import { SignOutButton } from "@/components/sign-out";
 import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
 import { ProofShareControls } from "@/components/proof-share-controls";
 import { VouchButton } from "@/components/vouch-button";
+import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
+import { StreakShareModal } from "@/components/share/StreakShareModal";
 
 type PeerProfile = { user_id: string; username: string; avatar_url: string | null; rank_tier: string };
 type ProofWithImage = DailyProof & {

@@ -115,6 +115,19 @@ cross join (values (7, 'DAY_7'), (14, 'DAY_14'), (30, 'DAY_30'), (100, 'DAY_100'
 where p.longest_streak >= m.days_required
 on conflict (user_id, milestone_key) do nothing;
 
+update public.profiles p
+set consecutive_days_toward_shield = mod(p.current_streak, 7),
+    last_shield_progress_date = recent.last_proof_date
+from (
+  select user_id, max(proof_date) as last_proof_date
+  from public.daily_proofs
+  group by user_id
+) recent
+where p.id = recent.user_id
+  and recent.last_proof_date = current_date - 1
+  and p.last_shield_progress_date is null
+  and p.current_streak > 0;
+
 create or replace function private.create_squad_with_owner(p_name text,p_duration integer,p_habit text,p_deadline integer,p_mission_tag text)
 returns uuid language plpgsql security definer set search_path = pg_catalog, public, auth as $$
 declare v_user uuid := (select auth.uid()); v_squad uuid; v_tag text := coalesce(nullif(trim(p_mission_tag), ''), 'Consistency');

@@ -20,14 +20,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - name: Resolve dependencies and create lockfile
         run: npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+      - name: Install exact lockfile dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Run complete dependency audit
+        id: audit
         shell: bash
         run: |
-          npm audit --json > npm-audit.json || true
-          node -e 'const report=require("./npm-audit.json"); const summary=report.metadata?.vulnerabilities ?? {}; console.log(JSON.stringify(summary, null, 2)); if ((summary.total ?? 0) > 0) process.exit(1);'
+          set +e
+          npm audit --json > npm-audit.json
+          audit_exit=$?
+          node <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+          const summary = report.metadata?.vulnerabilities ?? {};
+          console.log(JSON.stringify(summary, null, 2));
+          fs.writeFileSync("npm-audit-summary.json", JSON.stringify(summary, null, 2));
+          NODE
+          exit "$audit_exit"
+      - name: Type-check
+        if: always()
+        run: npm run typecheck
+      - name: Lint
+        if: always()
+        run: npm run lint
       - name: Upload dependency audit and lockfile
         if: always()
         uses: actions/upload-artifact@v4
@@ -36,4 +53,5 @@ jobs:
           path: |
             package-lock.json
             npm-audit.json
+            npm-audit-summary.json
           if-no-files-found: ignore

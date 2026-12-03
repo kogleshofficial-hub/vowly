@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
@@ -26,6 +26,7 @@ import { NudgeButton } from "@/components/squad-growth";
 import { BetaFeedbackSection } from "@/components/beta/BetaFeedbackSection";
 import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
+import { createClient } from "@/lib/supabase/client";
 import type { VowlyPreferences, VowlySquad } from "@/types/vowly";
 
 interface UserSummary {
@@ -399,6 +400,7 @@ export function AppShell({
   followThroughRate,
 }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     notificationsOpen,
     setNotificationsOpen,
@@ -411,6 +413,28 @@ export function AppShell({
     avatarUrl: profile.avatarUrl,
     accent: profile.avatarAccent,
   };
+
+  useEffect(() => {
+    let active = true;
+    async function syncBrowserTimezone() {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const db = createClient();
+      const { data: { user } } = await db.auth.getUser();
+      if (!active || !user) return;
+      const { data: preferences, error } = await db.from("profile_preferences")
+        .select("timezone")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!active || error || preferences?.timezone === timezone || !preferences) return;
+      const { error: updateError } = await db.from("profile_preferences")
+        .update({ timezone })
+        .eq("user_id", user.id);
+      if (!active || updateError) return;
+      router.refresh();
+    }
+    void syncBrowserTimezone();
+    return () => { active = false; };
+  }, [router]);
 
   const activeLabel = navItems.find((item) => isActive(pathname, item.href))?.label ?? "Home Feed";
 

@@ -84,8 +84,9 @@ export function BetaFeedbackSection({
 
     void refreshReviews();
 
+    const channelTopic = "beta-reviews-wall-" + userId + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     const channel = db
-      .channel("beta-reviews-wall-" + userId)
+      .channel(channelTopic)
       .on(
         "postgres_changes",
         {

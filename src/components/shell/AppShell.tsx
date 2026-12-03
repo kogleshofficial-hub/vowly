@@ -108,10 +108,12 @@ function CountdownCard({
   completed: boolean;
 }) {
   const [now, setNow] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const update = () => setNow(Date.now());
     update();
+    setMounted(true);
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -177,7 +179,7 @@ function CountdownCard({
         </div>
         <div className="min-w-0">
           <p className="font-mono text-[25px] font-bold tabular-nums tracking-tight" style={{ color }}>
-            {completed ? "DONE" : countdown}
+            {completed ? "DONE" : mounted ? countdown : "--:--:--"}
           </p>
           <p className="mt-1 text-[11px] leading-4 text-zinc-500">
             {completed

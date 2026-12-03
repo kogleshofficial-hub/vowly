@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { VouchButton } from "@/components/vouch-button";
@@ -118,7 +118,12 @@ export function ProofCard({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [showBump, setShowBump] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const lastTouch = useRef(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const sample = Boolean(proof.sample);
   const ownProof = !sample && proof.user_id === currentUserId;
@@ -195,7 +200,7 @@ export function ProofCard({
             <span className="rounded-full border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">{proof.rank_tier || "Initiate"}</span>
             {proof.peer_witnessed && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
           </div>
-          <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : relativeTime(proof.created_at)}</p>
+          <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : mounted ? relativeTime(proof.created_at) : "—"}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="max-w-full truncate rounded-full border border-lime/15 bg-lime/[0.07] px-2.5 py-1 text-[10px] font-semibold text-lime">{proof.habit_title || "Daily vow"}</span>
             <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
@@ -255,7 +260,7 @@ export function ProofCard({
           <div className="flex items-center gap-1.5 text-[10px] font-bold text-white">
             <ShieldCheck size={13} className="text-lime" />
             {proof.capture_quality_passed ? "Verified Live" : "Check-in recorded"}
-            {proof.captured_at && <span className="font-medium text-white/70">· {localTime(proof.captured_at)}</span>}
+            {proof.captured_at && <span className="font-medium text-white/70">· {mounted ? localTime(proof.captured_at) : "--:--"}</span>}
           </div>
           {proof.caption && <p className="mt-1 line-clamp-2 text-xs font-medium text-white">{proof.caption}</p>}
         </div>

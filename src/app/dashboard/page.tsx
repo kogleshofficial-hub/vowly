@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { rankForXp, type Profile, type Squad, type SquadMember, type DailyProof } from "@/lib/types";
+import { type Profile, type Squad, type SquadMember, type DailyProof } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
 import { Camera, Flame, LockKeyhole, ShieldCheck, Trophy, Users } from "lucide-react";
 import { SignOutButton } from "@/components/sign-out";
@@ -90,7 +90,7 @@ export default async function DashboardPage({ searchParams }: {
       <Link href="/" className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></Link>
       <div className="flex items-center gap-2">
         <span className="rounded-full border border-zinc-800 px-3 py-1.5 font-mono text-xs text-lime">{profile.xp_points} XP</span>
-        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{rankForXp(profile.xp_points)}</span>
+        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>\n          <span className="hidden rounded-full border border-zinc-800 px-2.5 py-1.5 text-[10px] font-bold tracking-wide text-zinc-400 sm:inline">DAY 1 VOW</span>
         <SignOutButton />
       </div>
     </header>

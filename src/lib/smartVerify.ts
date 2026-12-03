@@ -139,8 +139,6 @@ export function analyzePixelBuffer(
     message = coveredOrBlankMessage;
   } else if (averageLuminance > 245 || brightPixelRatio > 0.92) {
     message = "The frame is overexposed. Move away from direct light and try again.";
-  } else if (width < 240 || height < 240) {
-    message = "The camera image is too small. Use a higher-resolution camera.";
   }
 
   return {
@@ -163,6 +161,9 @@ export async function inspectLiveCameraFrame(video: HTMLVideoElement): Promise<P
 
   if (!width || !height || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     throw new SmartVerifyError("Camera is still starting. Wait for the live preview, then try again.");
+  }
+  if (width < 240 || height < 240) {
+    throw new SmartVerifyError("The camera image is too small. Use a higher-resolution camera.");
   }
 
   // Analyze a small canvas to keep getImageData fast on mobile devices.

@@ -16,6 +16,14 @@ type DuelInvite = {
   habit_title: string;
 };
 
+type RecruitmentMember = {
+  mission_tag: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  habit_title: string;
+};
+
 export default async function DuelInvitePage({
   params,
   searchParams,
@@ -30,13 +38,16 @@ export default async function DuelInvitePage({
 
   const db = await createClient();
   if (!db) notFound();
-  const [{ data, error }, { data: authData }] = await Promise.all([
+  const [{ data, error }, { data: authData }, { data: recruitmentRows }] = await Promise.all([
     db.rpc("get_public_duel_invite", { p_code: code }),
     db.auth.getUser(),
+    db.rpc("get_public_squad_recruitment", { p_code: code }),
   ]);
   const payload = data as DuelInvite[] | DuelInvite | null;
   const invite = Array.isArray(payload) ? payload[0] : payload;
   if (error || !invite) notFound();
+  const recruitmentMembers = (recruitmentRows ?? []) as RecruitmentMember[];
+  const missionTag = recruitmentMembers[0]?.mission_tag || "Daily Practice";
 
   const acceptHref = authData.user
     ? `/duel/${code}/accept`
@@ -56,6 +67,8 @@ export default async function DuelInvitePage({
             <p className="text-[10px] font-black tracking-[.24em] text-lime">YOU&apos;VE BEEN CHALLENGED</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight">Your next {invite.squad_duration} days start here.</h1>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-zinc-400">A friend has made a promise. Join their squad and keep the chain moving together.</p>
+            <span className="mt-4 inline-flex rounded-full border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-3 py-1.5 text-[9px] font-bold tracking-[.15em] text-[#B94B2D]">{missionTag.toUpperCase()}</span>
+            <p className="mt-3 text-[10px] font-bold tracking-[.15em] text-zinc-500">{invite.member_count}/4 SPOTS FILLED · {Math.max(0, 4 - invite.member_count)} {invite.member_count === 3 ? "SPOT" : "SPOTS"} LEFT</p>
 
             <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
               <div className="rounded-2xl border border-zinc-700 bg-black/30 p-4">
@@ -100,14 +113,33 @@ export default async function DuelInvitePage({
                 {invite.squad_duration}-day squad
               </div>
             </div>
+            {recruitmentMembers.length > 0 && (
+              <div className="mt-4 rounded-xl border border-zinc-800 bg-black/[0.025] p-4">
+                <p className="text-[9px] font-bold tracking-[.16em] text-zinc-500">REAL PEOPLE · REAL DAILY HABITS</p>
+                <div className="mt-3 space-y-3">
+                  {recruitmentMembers.map((member) => (
+                    <div key={member.username} className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-[#F3F2EE] text-sm font-bold text-[#B94B2D]">
+                        {member.avatar_url
+                          ? <Image src={member.avatar_url} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" />
+                          : member.display_name.slice(0, 1).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-zinc-800">{member.display_name} <span className="font-normal text-zinc-500">@{member.username}</span></p>
+                        <p className="mt-0.5 truncate text-[10px] text-zinc-500">{member.habit_title}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {errorCode === "already-in-squad" && <p role="alert" className="mt-4 rounded-xl border border-amber/30 p-3 text-xs text-amber">You are already in an active squad. VOWLY supports one active squad per account.</p>}
             {errorCode === "full" && <p role="alert" className="mt-4 rounded-xl border border-amber/30 p-3 text-xs text-amber">This squad is full. Ask your friend for another invite when a place opens.</p>}
             <Link
-              href={full ? "#" : acceptHref}
-              aria-disabled={full}
-              className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-black transition ${full ? "pointer-events-none bg-zinc-800 text-zinc-500" : "bg-lime text-ink active:scale-[.99]"}`}
+              href={full ? (authData.user ? "/dashboard" : "/auth") : acceptHref}
+              className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] py-4 text-sm font-black transition ${full ? "bg-[#F3F2EE] text-[#525866]" : "bg-[#D95D39] text-white active:translate-y-[2px] active:border-b"}`}
             >
-              {full ? "Squad is full" : "Accept Challenge & Join Squad"} {!full && <ArrowRight size={17} />}
+              {full ? "Squad Full · Start Your Own 4-Person Squad in 15 Seconds" : "Claim Last Spot & Join Squad"} {!full && <ArrowRight size={17} />}
             </Link>
             <p className="mt-4 text-center text-[10px] leading-5 text-zinc-600">Your private proof photos remain inside your squad.</p>
           </div>

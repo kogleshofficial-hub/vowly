@@ -6,7 +6,11 @@ export const metadata: Metadata = {
   description: "Keep the promise. Together. Build daily habits with a small squad.",
   authors: [{ name: "Koglesh R. Murugan" }],
   creator: "Koglesh R. Murugan",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.json",
+  icons: {
+    icon: [{ url: "/vowly-icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/vowly-icon.svg", type: "image/svg+xml" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

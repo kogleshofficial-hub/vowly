@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteButtons } from "@/components/squad-tools";
+import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   NudgeButton,
@@ -108,7 +109,26 @@ export default async function SquadsPage() {
                       <span className={checkedIn ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>
                         {checkedIn ? "CHECKED IN" : "PENDING"}
                       </span>
-                      {!checkedIn && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
+                      {!checkedIn && member.user_id !== user.id && (
+                        <div className="mt-2 flex items-center justify-end gap-2">
+                          <NudgeButton recipientId={member.user_id} />
+                          <LastCallCardModal
+                            squadName={squad.name}
+                            squadCode={squad.invite_code}
+                            streak={squad.squad_streak}
+                            targetUsername={profile?.username || "teammate"}
+                            targetName={profile?.display_name || profile?.username || "Squad member"}
+                            members={members.map((item) => {
+                              const peer = profileMap.get(item.user_id);
+                              return {
+                                username: peer?.username || "member",
+                                displayName: peer?.display_name || peer?.username || "Squad member",
+                                checkedIn: verified.has(item.user_id),
+                              };
+                            })}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

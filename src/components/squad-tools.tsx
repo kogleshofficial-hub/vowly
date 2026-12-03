@@ -9,16 +9,26 @@ export function InviteButtons({ code }: InviteButtonsProps) {
   const [copied, setCopied] = useState(false);
 
   function challengeUrl() {
-    return `${window.location.origin}/duel/${encodeURIComponent(code.toUpperCase())}`;
+    return `${window.location.origin}/join/${encodeURIComponent(code.toUpperCase())}`;
   }
 
   function message() {
-    return `I just locked in a 7-day habit vow on VOWLY. Join my squad and prove you won't break the chain: ${challengeUrl()}`;
+    return `Join my VOWLY squad and help us keep our daily promises. Your spot is here: ${challengeUrl()}`;
   }
 
   async function copyInvite() {
     try {
       await navigator.clipboard.writeText(message());
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  async function copyCommentCta() {
+    try {
+      await navigator.clipboard.writeText('Comment "VOW" and I will send you the last open spot: ' + challengeUrl());
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -54,6 +64,9 @@ export function InviteButtons({ code }: InviteButtonsProps) {
         </button>
         <button onClick={() => shareVia("telegram")} className="col-span-2 inline-flex items-center justify-center gap-1 rounded-xl border border-zinc-700 py-3 text-xs font-semibold">
           <Send size={13} /> Telegram
+        </button>
+        <button onClick={copyCommentCta} className="col-span-2 rounded-xl border border-[#D95D39]/25 bg-[#D95D39]/[0.07] py-3 text-xs font-bold text-[#B94B2D]">
+          {copied ? "Copied" : "Copy Reel / Comment-to-Join CTA"}
         </button>
       </div>
     </div>

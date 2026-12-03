@@ -8,6 +8,9 @@ import { SignOutButton } from "@/components/sign-out";
 import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
 import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
+import { MilestoneShareBar } from "@/components/share/MilestoneShareBar";
+import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
+import { InstallPromptBanner } from "@/components/pwa/InstallPromptBanner";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
@@ -308,6 +311,8 @@ export default async function DashboardPage({
         </div>
       </header>
 
+      <InstallPromptBanner />
+
       {errorMessage && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-xs text-red-300">{errorMessage}</p>}
       {latestNudge && squad?.id === latestNudge.squad_id && !mineToday && (
         <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
@@ -364,6 +369,12 @@ export default async function DashboardPage({
         </div>
       </section>
 
+      <MilestoneShareBar
+        currentStreak={profile.current_streak}
+        squadCode={squad?.invite_code}
+        squadName={squad?.name ?? "My VOWLY squad"}
+      />
+
       {squad ? (
         <>
           {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? membership?.daily_deadline_hour ?? 23} completed={mineToday} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
@@ -380,7 +391,21 @@ export default async function DashboardPage({
                 {pendingMembers.map((member) => (
                   <div key={member.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-2.5 py-2">
                     <span className="max-w-[120px] truncate text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</span>
-                    <NudgeButton recipientId={member.user_id} />
+                    <div className="flex items-center gap-2">
+                      <NudgeButton recipientId={member.user_id} />
+                      <LastCallCardModal
+                        squadName={squad.name}
+                        squadCode={squad.invite_code}
+                        streak={squad.squad_streak}
+                        targetUsername={peerMap.get(member.user_id)?.username || "teammate"}
+                        targetName={peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}
+                        members={members.map((item) => ({
+                          username: peerMap.get(item.user_id)?.username || "member",
+                          displayName: peerMap.get(item.user_id)?.display_name || peerMap.get(item.user_id)?.username || "Squad member",
+                          checkedIn: todaysProofs.some((proof) => proof.user_id === item.user_id),
+                        }))}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -414,7 +439,7 @@ export default async function DashboardPage({
             {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
             {entries.length > 0 ? (
               <div className="space-y-5">
-                {entries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={user.id} />)}
+                {entries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />)}
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-white/10 bg-[#111114] px-5 py-8 text-center">

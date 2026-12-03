@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { VouchButton } from "@/components/vouch-button";
+import { StoryFlexModal } from "@/components/share/StoryFlexModal";
 import { Flame, LockKeyhole, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
 
 export type ProofComment = {
@@ -99,9 +100,11 @@ const sampleLooks = {
 export function ProofCard({
   proof,
   currentUserId,
+  squadStatus,
 }: {
   proof: ProofFeedItem;
   currentUserId: string;
+  squadStatus?: string;
 }) {
   const [counts, setCounts] = useState({
     respect: proof.respect_count ?? 0,
@@ -336,6 +339,18 @@ export function ProofCard({
               </div>
             )}
           </>
+        )}
+        {ownProof && !sample && (
+          <div className="mt-4">
+            <StoryFlexModal
+              proofId={proof.id}
+              streak={proof.current_streak}
+              habitTitle={proof.habit_title || "My daily habit"}
+              squadName={proof.squad_name || "My VOWLY squad"}
+              capturedAt={proof.captured_at}
+              squadStatus={squadStatus || "Squad check-in recorded"}
+            />
+          </div>
         )}
         {notice && <p role="status" className="mt-3 text-[10px] text-amber-300">{notice}</p>}
         {!sample && <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3 text-[9px] text-zinc-600">

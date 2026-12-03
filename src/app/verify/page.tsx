@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame, SmartVerifyError } from "@/lib/smartVerify";
 import { ProofShareControls } from "@/components/proof-share-controls";
-import { StreakShareModal } from "@/components/share/StreakShareModal";
+import { StoryFlexModal } from "@/components/share/StoryFlexModal";
 import { ArrowLeft, Camera, CheckCircle2, Compass, FileText, LockKeyhole, RefreshCw, SwitchCamera, X } from "lucide-react";
 
 type HabitOption = {
@@ -19,7 +19,8 @@ type ShareContext = {
   streak: number;
   habitTitle: string;
   squadName: string;
-  multiplier: number;
+  checkedInCount: number;
+  memberCount: number;
 };
 
 type Outcome = {
@@ -291,15 +292,19 @@ export default function VerifyPage() {
         throw new Error("The server could not confirm the camera image integrity check. Please retake it.");
       }
 
-      const [{ data: squadDetails }, { data: profileDetails }] = await Promise.all([
-        db.from("squads").select("name,multiplier").eq("id", selectedHabit.squadId).maybeSingle(),
+      const proofDate = new Date().toISOString().slice(0, 10);
+      const [squadResult, profileResult, memberCountResult, checkedInResult] = await Promise.all([
+        db.from("squads").select("name").eq("id", selectedHabit.squadId).maybeSingle(),
         db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),
+        db.from("squad_members").select("user_id", { count: "exact", head: true }).eq("squad_id", selectedHabit.squadId).eq("status", "active"),
+        db.from("daily_proofs").select("user_id", { count: "exact", head: true }).eq("squad_id", selectedHabit.squadId).eq("proof_date", proofDate),
       ]);
       setShareContext({
-        streak: profileDetails?.current_streak ?? 1,
+        streak: profileResult.data?.current_streak ?? 1,
         habitTitle: selectedHabit.title,
-        squadName: squadDetails?.name || "My VOWLY squad",
-        multiplier: Number(squadDetails?.multiplier ?? 1),
+        squadName: squadResult.data?.name || "My VOWLY squad",
+        checkedInCount: checkedInResult.count ?? 1,
+        memberCount: memberCountResult.count ?? 1,
       });
       setResult(data);
       router.refresh();
@@ -471,7 +476,17 @@ export default function VerifyPage() {
 
       {result ? (
         <div className="mt-5 space-y-3">
-          {shareContext && <StreakShareModal proofId={result.proofId} {...shareContext} />}
+          {shareContext && (
+            <StoryFlexModal
+              proofId={result.proofId}
+              streak={shareContext.streak}
+              habitTitle={shareContext.habitTitle}
+              squadName={shareContext.squadName}
+              capturedAt={result.capturedAt}
+              squadStatus={shareContext.checkedInCount + "/" + shareContext.memberCount + " Checked In"}
+              autoOpen
+            />
+          )}
           <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
             <p className="text-sm font-semibold">Your proof card is saved</p>
             <p className="mt-1 text-[11px] leading-5 text-zinc-500">{result.isPublic ? "Your post is now available in Explore Public and your Home Feed." : "Your check-in is now available in your Home Feed and squad."}</p>

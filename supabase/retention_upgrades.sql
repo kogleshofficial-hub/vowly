@@ -12,7 +12,7 @@ alter table public.profiles add constraint profiles_shield_progress_range check 
 
 alter table public.squads add column if not exists mission_tag text not null default 'Consistency';
 alter table public.squads drop constraint if exists squads_mission_tag_check;
-alter table public.squads add constraint squads_mission_tag_check check (mission_tag in ('Exam Grind','5AM Club','75 Hard','Fitness','Builder Sprint','Consistency'));
+alter table public.squads add constraint squads_mission_tag_check check (mission_tag in ('Exam Grind','5AM Club','75-Day Focus','Fitness','Builder Sprint','Consistency'));
 
 create table if not exists public.user_milestones (
   id uuid primary key default gen_random_uuid(),
@@ -122,7 +122,7 @@ begin
   if v_user is null then raise exception 'Authentication required' using errcode = '42501'; end if;
   if char_length(trim(p_name)) not between 2 and 48 or p_duration not in (7,14,30)
     or char_length(trim(p_habit)) not between 3 and 120 or p_deadline not between 0 and 23
-    or v_tag not in ('Exam Grind','5AM Club','75 Hard','Fitness','Builder Sprint','Consistency') then
+    or v_tag not in ('Exam Grind','5AM Club','75-Day Focus','Fitness','Builder Sprint','Consistency') then
     raise exception 'Invalid squad details' using errcode = '22023';
   end if;
   if exists (select 1 from public.squad_members where user_id = v_user and status = 'active') then
@@ -149,7 +149,7 @@ returns void language plpgsql security definer set search_path = pg_catalog, pub
 declare v_user uuid := (select auth.uid());
 begin
   if v_user is null then raise exception 'Authentication required' using errcode = '42501'; end if;
-  if p_mission_tag not in ('Exam Grind','5AM Club','75 Hard','Fitness','Builder Sprint','Consistency') then
+  if p_mission_tag not in ('Exam Grind','5AM Club','75-Day Focus','Fitness','Builder Sprint','Consistency') then
     raise exception 'Invalid mission tag' using errcode = '22023';
   end if;
   if not exists (select 1 from public.squad_members where squad_id = p_squad_id and user_id = v_user and status = 'active' and role = 'owner') then
@@ -166,4 +166,21 @@ revoke all on function private.update_squad_mission_tag(uuid,text) from public, 
 revoke all on function public.update_squad_mission_tag(uuid,text) from public, anon;
 grant execute on function private.update_squad_mission_tag(uuid,text) to authenticated;
 grant execute on function public.update_squad_mission_tag(uuid,text) to authenticated;
+create or replace function private.get_public_squad_mission_tags(p_squad_ids uuid[])
+returns table(squad_id uuid, mission_tag text)
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select s.id, s.mission_tag
+  from public.squads s
+  where s.id = any(coalesce(p_squad_ids, array[]::uuid[]))
+    and exists (select 1 from public.daily_proofs d where d.squad_id = s.id and d.is_public = true);
+$$;
+create or replace function public.get_public_squad_mission_tags(p_squad_ids uuid[])
+returns table(squad_id uuid, mission_tag text)
+language sql stable security invoker set search_path = pg_catalog, public as $$
+  select * from private.get_public_squad_mission_tags(p_squad_ids);
+$$;
+revoke all on function private.get_public_squad_mission_tags(uuid[]) from public, anon;
+revoke all on function public.get_public_squad_mission_tags(uuid[]) from public, anon;
+grant execute on function private.get_public_squad_mission_tags(uuid[]) to authenticated;
+grant execute on function public.get_public_squad_mission_tags(uuid[]) to authenticated;
 notify pgrst, 'reload schema';

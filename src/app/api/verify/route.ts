@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { decode as decodeJpeg } from "jpeg-js";
 import { z } from "zod";
+import { analyzePixelBuffer } from "@/lib/smartVerify";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -45,6 +47,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The camera capture expired. Take a new live photo." }, { status: 400 });
     }
 
+    // A preflight check avoids decoding an image when this account already submitted today.
+    const { data: member, error: memberError } = await db.from("squad_members")
+      .select("id")
+      .eq("squad_id", squadId)
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (memberError) return NextResponse.json({ error: "Could not confirm squad membership." }, { status: 400 });
+    if (!member) return NextResponse.json({ error: "An active squad membership is required." }, { status: 403 });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: existingProof, error: existingError } = await db.from("daily_proofs")
+      .select("id")
+      .eq("squad_id", squadId)
+      .eq("user_id", user.id)
+      .eq("proof_date", today)
+      .maybeSingle();
+
+    if (existingError) return NextResponse.json({ error: "Could not check today's submission." }, { status: 400 });
+    if (existingProof) return NextResponse.json({ error: "Today's check-in is already recorded." }, { status: 409 });
+
     const { data: signed, error: signedError } = await db.storage.from("proof-images").createSignedUrl(storagePath, 90);
     if (signedError || !signed) {
       return NextResponse.json({ error: "The private proof image could not be read." }, { status: 400 });
@@ -70,6 +94,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The uploaded image does not match its capture hash. Please retake it." }, { status: 422 });
     }
 
+    // Re-decode and analyze the stored bytes on the server as a second quality gate.
+    // This is a local image check and makes no external model/API request.
+    let pixelQuality;
+    try {
+      const decoded = decodeJpeg(Buffer.from(imageBytes), {
+        useTArray: true,
+        formatAsRGBA: true,
+        tolerantDecoding: false,
+        maxResolutionInMP: 8,
+        maxMemoryUsageInMB: 96
+      });
+      pixelQuality = analyzePixelBuffer(decoded.data, decoded.width, decoded.height);
+    } catch {
+      return NextResponse.json({ error: "The JPEG could not be decoded. Please retake the camera photo." }, { status: 415 });
+    }
+
+    if (!pixelQuality.passed) {
+      return NextResponse.json({
+        error: pixelQuality.message ?? "The camera image did not pass the quality check."
+      }, { status: 422 });
+    }
+
     const { data: proofId, error: recordError } = await db.rpc("record_live_proof", {
       p_squad_id: squadId,
       p_storage_path: storagePath,
@@ -84,15 +130,16 @@ export async function POST(request: Request) {
       if (recordError.code === "42501") {
         return NextResponse.json({ error: "An active squad membership is required." }, { status: 403 });
       }
-      return NextResponse.json({ error: recordError.message || "Could not record this proof." }, { status: 400 });
+      return NextResponse.json({ error: "Could not record this proof." }, { status: 400 });
     }
 
     return NextResponse.json({
       proofId,
       proofHash: serverHash,
       capturedAt,
+      captureQualityPassed: true,
       xp: 50,
-      verdict: "Verified Live"
+      verdict: "Camera image quality passed. Your squad can vouch for this check-in."
     });
   } catch {
     return NextResponse.json({ error: "Unexpected proof submission error." }, { status: 500 });

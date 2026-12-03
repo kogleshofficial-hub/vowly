@@ -202,7 +202,7 @@ export default async function DashboardPage({ searchParams }: {
                   <div className="space-y-2 px-2 py-2">
                     <p className="truncate text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.username ?? "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">VERIFIED LIVE</span>
+                      <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">{proof.capture_quality_passed ? "CAPTURE QUALITY PASSED" : "CHECK-IN RECORDED"}</span>
                       {Boolean(proof.vouch_count) && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
                     </div>
                     {proof.captured_at && <p className="text-[9px] text-zinc-600">{new Date(proof.captured_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · SHA-256 recorded</p>}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { inspectProofFrame, ProofFrameError } from "@/lib/proofVerifier";
+import { inspectLiveCameraFrame, SmartVerifyError } from "@/lib/smartVerify";
 import { ProofShareControls } from "@/components/proof-share-controls";
 import { ArrowLeft, Camera, CheckCircle2, RefreshCw, SwitchCamera, X } from "lucide-react";
 
@@ -13,6 +13,7 @@ type Outcome = {
   proofId: string;
   proofHash: string;
   capturedAt: string;
+  captureQualityPassed: boolean;
 };
 
 export default function VerifyPage() {
@@ -69,7 +70,7 @@ export default function VerifyPage() {
     setBusy(true);
 
     try {
-      const frame = await inspectProofFrame(video.current);
+      const frame = await inspectLiveCameraFrame(video.current);
       const db = createClient();
       const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error("Please sign in again.");
@@ -107,11 +108,14 @@ export default function VerifyPage() {
 
       const data = await response.json() as Outcome & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Proof submission failed.");
+      if (!data.captureQualityPassed || data.proofHash !== frame.proofHash) {
+        throw new Error("The server could not confirm the camera image integrity check. Please retake it.");
+      }
 
       setResult(data);
       stream.current?.getTracks().forEach((track) => track.stop());
     } catch (cause) {
-      setError(cause instanceof ProofFrameError || cause instanceof Error
+      setError(cause instanceof SmartVerifyError || cause instanceof Error
         ? cause.message
         : "Could not submit this proof.");
     } finally {
@@ -120,10 +124,9 @@ export default function VerifyPage() {
     }
   }
 
-  const capturedLabel = result ? new Date(result.capturedAt).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "medium"
-  }) : "";
+  const captureTime = result
+    ? new Date(result.capturedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : "";
 
   return <main className="mx-auto flex min-h-screen max-w-md flex-col border-x border-zinc-800/80 px-5 pb-10">
     <header className="flex items-center justify-between py-6">
@@ -133,16 +136,16 @@ export default function VerifyPage() {
     </header>
 
     <h1 className="text-2xl font-black">Show up for your vow.</h1>
-    <p className="mt-2 text-sm text-zinc-500">Capture a fresh camera frame. Image quality is checked in your browser before upload.</p>
+    <p className="mt-2 text-sm text-zinc-500">Capture a fresh camera frame. Pixel quality and the uploaded file hash are checked before XP is awarded.</p>
 
     <div className="relative mt-6 aspect-[3/4] overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950">
       {result ? (
         <div className="flex h-full flex-col items-center justify-center p-7 text-center">
           <CheckCircle2 size={52} className="text-lime" />
-          <p className="mt-5 text-xs font-bold tracking-widest text-lime">VERIFIED LIVE</p>
+          <p className="mt-5 text-xs font-bold tracking-widest text-lime">CAPTURE QUALITY PASSED</p>
           <h2 className="mt-3 text-3xl font-black">+{result.xp} XP</h2>
-          <p className="mt-3 text-sm text-zinc-300">Verified Live · {capturedLabel}</p>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">Your camera frame passed local image-quality checks and its SHA-256 hash matched the uploaded file.</p>
+          <p className="mt-3 text-sm text-zinc-300">Live capture received · {captureTime}</p>
+          <p className="mt-2 text-xs leading-5 text-zinc-500">{result.verdict} The server also matched the uploaded JPEG's SHA-256 hash.</p>
           <span className="mt-4 rounded-full border border-lime/20 bg-lime/10 px-3 py-1.5 text-[10px] font-bold tracking-wide text-lime">AWAITING PEER VOUCH</span>
           <p className="mt-3 break-all text-[9px] text-zinc-600">SHA-256 · {result.proofHash}</p>
         </div>
@@ -153,7 +156,7 @@ export default function VerifyPage() {
             <div className="scan-line absolute left-0 right-0 top-0 h-1 bg-lime shadow-[0_0_20px_#a3e635]" />
             <div className="text-center">
               <RefreshCw className="mx-auto animate-spin text-lime" size={30} />
-              <p className="mt-4 text-xs font-bold tracking-widest">CHECKING PROOF HASH</p>
+              <p className="mt-4 text-xs font-bold tracking-widest">PIXEL ANALYSIS & HASH CHECK</p>
             </div>
           </div>}
         </>
@@ -176,6 +179,6 @@ export default function VerifyPage() {
       </button>
     </div>}
 
-    <p className="mt-4 text-center text-[11px] leading-5 text-zinc-600">Live capture and image hashing establish that the uploaded bytes match the captured browser frame. They cannot independently prove the habit happened or prevent a determined user from manipulating their browser. Squad members provide the human witness.</p>
+    <p className="mt-4 text-center text-[11px] leading-5 text-zinc-600">Canvas checks brightness and image detail, and SHA-256 confirms the uploaded bytes match the frame fingerprint. These checks cannot prove the habit happened or stop a determined user from altering their browser. Squadmates provide a separate human vouch.</p>
   </main>;
 }

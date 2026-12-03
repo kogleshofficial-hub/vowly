@@ -12,10 +12,11 @@ type ShareRow = {
   ai_assessed: boolean;
 };
 
-export default async function SharePage({ params }: { params: { proofId: string } }) {
+export default async function SharePage({ params }: { params: Promise<{ proofId: string }> }) {
+  const { proofId } = await params;
   const db = await createClient();
   if (!db) notFound();
-  const { data, error } = await db.rpc("get_public_share_card", { p_token: params.proofId });
+  const { data, error } = await db.rpc("get_public_share_card", { p_token: proofId });
   if (error) notFound();
   const payload = data as ShareRow[] | ShareRow | null;
   const row = Array.isArray(payload) ? payload[0] : payload;

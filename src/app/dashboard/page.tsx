@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad, type SquadMember, type DailyProof } from "@/lib/types";
@@ -9,10 +8,12 @@ import { SignOutButton } from "@/components/sign-out";
 import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
 import { ProofShareControls } from "@/components/proof-share-controls";
 import { VouchButton } from "@/components/vouch-button";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { ProofImage } from "@/components/ui/ProofImage";
 import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
 
-type PeerProfile = { user_id: string; username: string; avatar_url: string | null; rank_tier: string };
+type PeerProfile = { user_id: string; username: string; display_name?: string; bio?: string; avatar_url: string | null; rank_tier: string };
 type ProofWithImage = DailyProof & {
   signedUrl?: string;
   share_token?: string | null;
@@ -42,28 +43,33 @@ export default async function DashboardPage({ searchParams }: {
   const profile = profileData as Profile | null;
   if (!profile) return <main className="mx-auto min-h-screen max-w-md p-6 text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
 
-  const { data: latestNudge } = await db.from("squad_nudges")
-    .select("id,squad_id,sender_id,created_at")
-    .eq("recipient_id", user.id)
-    .is("read_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  let nudgeSenderName = "";
-  if (latestNudge) {
-    const { data: nudgePeer } = await db.from("squad_peer_profiles")
-      .select("username,display_name")
-      .eq("user_id", latestNudge.sender_id)
-      .maybeSingle();
-    nudgeSenderName = nudgePeer?.display_name || nudgePeer?.username || "A teammate";
-  }
-
   const { data: membership } = await db.from("squad_members")
     .select("squad_id")
     .eq("user_id", user.id)
     .eq("status", "active")
     .limit(1)
     .maybeSingle();
+
+  let latestNudge: { id: string; squad_id: string; sender_id: string } | null = null;
+  let nudgeSenderName = "";
+  if (membership) {
+    const { data: nudge } = await db.from("squad_nudges")
+      .select("id,squad_id,sender_id")
+      .eq("recipient_id", user.id)
+      .eq("squad_id", membership.squad_id)
+      .is("read_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    latestNudge = nudge;
+    if (latestNudge) {
+      const { data: nudgePeer } = await db.from("squad_peer_profiles")
+        .select("username,display_name")
+        .eq("user_id", latestNudge.sender_id)
+        .maybeSingle();
+      nudgeSenderName = nudgePeer?.display_name || nudgePeer?.username || "A teammate";
+    }
+  }
 
   let squad: Squad | null = null;
   let members: SquadMember[] = [];
@@ -76,7 +82,7 @@ export default async function DashboardPage({ searchParams }: {
     if (squad) {
       const [{ data: memberData }, { data: peerData }] = await Promise.all([
         db.from("squad_members").select("*").eq("squad_id", squad.id).eq("status", "active"),
-        db.from("squad_peer_profiles").select("user_id,username,avatar_url,rank_tier")
+        db.from("squad_peer_profiles").select("user_id,username,avatar_url,rank_tier,display_name,bio")
       ]);
       const peerMap = new Map(((peerData ?? []) as PeerProfile[]).map((peer) => [peer.user_id, peer]));
       members = ((memberData ?? []) as SquadMember[]).map((member) => {
@@ -87,7 +93,9 @@ export default async function DashboardPage({ searchParams }: {
             id: member.user_id,
             username: peer.username,
             avatar_url: peer.avatar_url,
-            rank_tier: peer.rank_tier as Profile["rank_tier"]
+            rank_tier: peer.rank_tier as Profile["rank_tier"],
+            display_name: peer.display_name,
+            bio: peer.bio
           } : undefined
         };
       });
@@ -200,10 +208,15 @@ export default async function DashboardPage({ searchParams }: {
           {members.map((member) => {
             const proof = proofs.find((item) => item.user_id === member.user_id);
             return <div key={member.id} className="panel rounded-2xl p-4">
-              <div className="flex justify-between"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 font-bold text-lime">{member.profile?.username?.[0]?.toUpperCase() ?? "V"}</div><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${proof ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber"}`}>{proof ? "CHECKED IN" : "PENDING"}</span></div>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-semibold">{member.profile?.username ?? "Squad member"}</p>{member.profile?.username?.toLowerCase() === "koglesh" && <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>}</div>
+              <div className="flex items-center justify-between gap-2">
+                <UserAvatar name={member.profile?.display_name || member.profile?.username} username={member.profile?.username} avatarUrl={member.profile?.avatar_url} size={36} currentUser={member.user_id === user.id} />
+                <div className="flex flex-col items-end">
+                  <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${proof ? "bg-lime/10 text-lime" : "bg-amber/10 text-amber"}`}>{proof ? "CHECKED IN" : "PENDING"}</span>
+                  {!proof && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-semibold">{member.profile?.display_name || member.profile?.username || "Squad member"}</p>{member.profile?.username?.toLowerCase() === "koglesh" && <span className="rounded-md border border-lime/20 bg-lime/[0.07] px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-lime">FOUNDER</span>}</div>
               <p className="mt-1 line-clamp-2 min-h-8 text-xs text-zinc-500">{member.habit_title}</p>
-              {!proof && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
             </div>;
           })}
         </div>
@@ -220,9 +233,9 @@ export default async function DashboardPage({ searchParams }: {
             <>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {proofs.map((proof) => <div key={proof.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-ink">
-                  {proof.signedUrl ? <Image src={proof.signedUrl} alt="Private squad check-in" width={512} height={512} unoptimized className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
+                  {proof.signedUrl ? <ProofImage src={proof.signedUrl} isOwner={proof.user_id === user.id} verified={Boolean(proof.capture_quality_passed || (proof.vouch_count ?? 0) > 0)} /> : <div className="flex aspect-square items-center justify-center text-zinc-600"><ShieldCheck size={24} /></div>}
                   <div className="space-y-2 px-2 py-2">
-                    <p className="truncate text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.username ?? "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p>
+                    <div className="flex items-center gap-2"><UserAvatar name={members.find((member) => member.user_id === proof.user_id)?.profile?.display_name || members.find((member) => member.user_id === proof.user_id)?.profile?.username} username={members.find((member) => member.user_id === proof.user_id)?.profile?.username} avatarUrl={members.find((member) => member.user_id === proof.user_id)?.profile?.avatar_url} size={24} currentUser={proof.user_id === user.id} /><p className="truncate text-[11px] text-zinc-400">{members.find((member) => member.user_id === proof.user_id)?.profile?.display_name || members.find((member) => member.user_id === proof.user_id)?.profile?.username || "Squad member"} · {proof.user_id === user.id ? "You" : "Checked in"}</p></div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">{proof.capture_quality_passed ? "CAPTURE QUALITY PASSED" : "CHECK-IN RECORDED"}</span>
                       {Boolean(proof.vouch_count) && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}

@@ -9,10 +9,16 @@ const ARCHIVE_PAGE_SIZE = 20;
 
 async function withSignedImages(db: Awaited<ReturnType<typeof createClient>>, rows: ProofFeedItem[]) {
   if (!db) return [];
+  const squadIds = Array.from(new Set(rows.map((entry) => entry.squad_id)));
+  const { data: missionRows } = squadIds.length > 0
+    ? await db.rpc("get_public_squad_mission_tags", { p_squad_ids: squadIds })
+    : { data: [] as { squad_id: string; mission_tag: string }[] };
+  const missionMap = new Map((missionRows ?? []).map((row) => [row.squad_id, row.mission_tag]));
   return Promise.all(rows.map(async (entry) => {
-    if (!entry.image_path) return { ...entry, imageUrl: null, locked: false };
+    const mission_tag = missionMap.get(entry.squad_id) ?? null;
+    if (!entry.image_path) return { ...entry, mission_tag, imageUrl: null, locked: false };
     const { data } = await db.storage.from("proof-images").createSignedUrl(entry.image_path, 900);
-    return { ...entry, imageUrl: data?.signedUrl ?? null, locked: false };
+    return { ...entry, mission_tag, imageUrl: data?.signedUrl ?? null, locked: false };
   }));
 }
 

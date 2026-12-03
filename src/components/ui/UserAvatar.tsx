@@ -38,7 +38,7 @@ export function UserAvatar({
 
   return (
     <span
-      className={"relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 font-bold text-lime " + className}
+      className={"relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 font-bold text-lime shadow-[0_0_0_2px_rgba(163,230,53,.05)] " + className}
       style={{
         width: dimension,
         height: dimension,

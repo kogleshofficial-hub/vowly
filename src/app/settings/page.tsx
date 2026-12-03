@@ -29,7 +29,7 @@ export default async function SettingsPage() {
     <div className="w-full space-y-6">
       <header>
         <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR ACCOUNT</p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight">Settings</h1>
+        <h1 className="mt-2 text-3xl font-black tracking-tight">Settings and privacy</h1>
         <p className="mt-2 text-sm leading-6 text-zinc-500">
           Manage your profile, privacy and daily schedule.
         </p>

@@ -41,7 +41,7 @@ export default function Home() {
               Make a daily vow with 2 to 4 people. Show up, check in, and build consistency together. Support without pressure. Just follow-through.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center">
-              <a href="/auth" className="group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl bg-lime px-7 py-4 text-base font-extrabold text-ink shadow-[0_12px_45px_rgba(163,230,53,.15)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] active:scale-[.98] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg">
+              <a href="/auth" className="btn-primary group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl px-7 py-4 text-base shadow-[0_12px_45px_rgba(163,230,53,.15)] hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg>
                 Start a Vow <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
               <span className="flex items-center justify-center gap-2 py-2 text-xs text-zinc-500 sm:justify-start sm:px-2 sm:text-sm"><LockKeyhole size={14}/> A small group. One daily promise.</span>
@@ -109,7 +109,7 @@ export default function Home() {
           </div>
           <div className="mt-8 grid gap-3 sm:mt-10 sm:grid-cols-3 sm:gap-5 lg:mt-14">
             {features.map(({Icon, title, desc}) => (
-              <article key={title} className="panel rounded-2xl p-5 sm:p-6 lg:rounded-3xl lg:p-8">
+              <article key={title} className="surface-card surface-card-hover rounded-2xl p-5 sm:p-6 lg:rounded-3xl lg:p-8">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime/[0.08] text-lime"><Icon size={20}/></div>
                 <h3 className="mt-5 text-base font-bold sm:text-lg lg:text-xl">{title}</h3>
                 <p className="mt-2 text-sm leading-6 text-zinc-500">{desc}</p>
@@ -120,7 +120,7 @@ export default function Home() {
 
         <footer className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.08] py-7 text-center text-[11px] text-zinc-600 sm:flex-row sm:text-left sm:text-xs">
           <span>VOWLY · Keep the promise. Together.</span>
-          <span>VOWLY · Prove Your Word · Built by Koglesh R. Murugan</span>
+          <span>© 2026 VOWLY · Prove Your Word</span>
         </footer>
       </div>
     </main>

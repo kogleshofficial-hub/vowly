@@ -64,16 +64,16 @@ export function ProofShareControls({ proofId, initialToken = null, initiallyEnab
 
   return <div className="mt-4 space-y-2">
     {!token ? (
-      <button disabled={busy} onClick={enable} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-3 text-xs font-bold text-ink disabled:opacity-50">
+      <button disabled={busy} onClick={enable} className="btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs disabled:opacity-50">
         <Link2 size={15} />{busy ? "Creating link…" : "Create public card link"}
       </button>
     ) : (
       <>
-        <a href={url} target="_blank" rel="noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-3 text-xs font-bold text-ink">
+        <a href={url} target="_blank" rel="noreferrer" className="btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs">
           <ExternalLink size={15} /> Open public card
         </a>
         <div className="grid grid-cols-2 gap-2">
-          <button disabled={busy} onClick={copy} className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 py-3 text-xs font-semibold">
+          <button disabled={busy} onClick={copy} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] py-3 text-xs font-semibold transition hover:bg-white/[0.07]">
             {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy link"}
           </button>
           <button disabled={busy} onClick={disable} className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 py-3 text-xs font-semibold text-red-300">

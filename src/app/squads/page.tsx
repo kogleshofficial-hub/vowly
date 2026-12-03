@@ -74,7 +74,7 @@ export default async function SquadsPage() {
             <p className="mt-2 text-sm text-zinc-500">{members.length} of 4 members · {squad.duration_days}-day squad</p>
           </header>
 
-          <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <section className="surface-card mt-6 rounded-2xl p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold tracking-wider text-amber">SHARED STREAK</p>
@@ -116,7 +116,7 @@ export default async function SquadsPage() {
             </div>
           </section>
 
-          <section className="mt-4 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <section className="surface-card mt-4 rounded-2xl p-5">
             <div className="flex items-center gap-2 text-lime">
               <Users size={16} />
               <p className="text-[10px] font-bold tracking-[.17em]">SQUAD COMMAND</p>

@@ -196,7 +196,7 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-md border-x border-zinc-800/80 px-5">
+    <main className="mx-auto min-h-screen max-w-md border-x border-white/[0.06] bg-[radial-gradient(ellipse_at_top,rgba(163,230,53,.08),transparent_48%),#09090B] px-5>
       <Link href="/" className="mt-7 inline-flex items-center gap-2 text-sm text-zinc-500">
         <ArrowLeft size={16} /> Back
       </Link>
@@ -210,7 +210,7 @@ export default function AuthPage() {
           type="button"
           onClick={() => void google()}
           disabled={busy}
-          className="mt-8 w-full rounded-xl border border-zinc-700 py-3.5 text-sm font-semibold transition hover:border-lime/40 disabled:opacity-50"
+          className="mt-8 w-full rounded-xl border border-white/10 bg-white/[0.035] py-3.5 text-sm font-semibold transition hover:border-lime/40 hover:bg-white/[0.06] disabled:opacity-50"
         >
           Continue with Google
         </button>
@@ -228,7 +228,7 @@ export default function AuthPage() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#111114] px-4 py-3.5 text-sm text-white outline-none focus:border-lime"
+              className="mt-2 w-full rounded-xl border border-white/10 bg-[#111114] px-4 py-3.5 text-sm text-white outline-none transition focus:border-lime/60 focus:bg-[#18181C]"
             />
           </label>
 
@@ -241,14 +241,14 @@ export default function AuthPage() {
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#111114] px-4 py-3.5 text-sm text-white outline-none focus:border-lime"
+              className="mt-2 w-full rounded-xl border border-white/10 bg-[#111114] px-4 py-3.5 text-sm text-white outline-none transition focus:border-lime/60 focus:bg-[#18181C]"
             />
           </label>
 
           <button
             type="submit"
             disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-4 font-bold text-black transition active:scale-[.99] disabled:opacity-50"
+            className="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-4 transition disabled:opacity-50"
           >
             {busy && <Loader2 className="animate-spin" size={17} />}
             {mode === "signup" ? "Create account" : "Sign in"}

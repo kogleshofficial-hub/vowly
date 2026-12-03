@@ -112,8 +112,8 @@ export function ShareCardActions({ card }: { card: ShareCardData }) {
 
   return <div className="mt-5 space-y-2">
     <div className="grid grid-cols-2 gap-2">
-      <button onClick={exportPng} className="inline-flex items-center justify-center gap-2 rounded-xl bg-lime py-3 text-xs font-bold text-ink"><Download size={15} /> Download PNG</button>
-      <button onClick={shareCard} className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 py-3 text-xs font-semibold"><Share2 size={15} /> Share card</button>
+      <button onClick={exportPng} className="btn-primary inline-flex items-center justify-center gap-2 rounded-xl py-3 text-xs"><Download size={15} /> Download PNG</button>
+      <button onClick={shareCard} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] py-3 text-xs font-semibold transition hover:bg-white/[0.07]"><Share2 size={15} /> Share card</button>
     </div>
     {message && <p role="status" className="text-center text-xs text-zinc-400">{message}</p>}
   </div>;

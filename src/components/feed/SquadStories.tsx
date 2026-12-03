@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Flame, LockKeyhole, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -73,6 +73,12 @@ export function SquadStories({
 }) {
   const [activeStory, setActiveStory] = useState<SquadStory | null>(null);
   const [copied, setCopied] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const inviteSlots = Math.max(0, 4 - stories.length);
 
   async function copyInvite() {
@@ -88,7 +94,7 @@ export function SquadStories({
 
   return (
     <>
-      <section className="rounded-[24px] border border-white/[0.08] bg-[#111114] px-4 py-4 sm:px-5">
+      <section className="surface-card rounded-[24px] px-4 py-4 sm:px-5">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black tracking-[.2em] text-zinc-500">SQUAD PULSE</p>
@@ -102,8 +108,8 @@ export function SquadStories({
             const isCurrent = story.userId === currentUserId;
             return (
               <button key={story.userId} type="button" onClick={() => setActiveStory(story)} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-center">
-                <span className={"rounded-full border-2 p-[3px] transition " + (story.verifiedToday ? "border-[#A3E635] shadow-[0_0_18px_rgba(163,230,53,.17)]" : "border-dashed border-[#F59E0B]")}>
-                  <UserAvatar name={story.displayName} username={story.username} avatarUrl={story.avatarUrl} size={48} currentUser={isCurrent} />
+                <span className={(story.verifiedToday ? "story-ring shadow-[0_0_24px_rgba(163,230,53,.22)]" : "story-ring-pending") + " rounded-full transition"}>
+                  <UserAvatar name={story.displayName} username={story.username} avatarUrl={story.avatarUrl} size={56} currentUser={isCurrent} />
                 </span>
                 <span className="w-full truncate text-[10px] font-semibold text-zinc-300">{isCurrent ? "You" : story.displayName}</span>
                 <span className={"text-[8px] font-bold tracking-wider " + (story.verifiedToday ? "text-lime" : "text-amber")}>{story.verifiedToday ? "VERIFIED" : "PENDING"}</span>
@@ -127,6 +133,7 @@ export function SquadStories({
       {activeStory && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 px-3 py-5 backdrop-blur-xl">
           <div className="relative flex h-full max-h-[900px] w-full max-w-[520px] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#111114] shadow-2xl">
+            <div className="absolute inset-x-4 top-3 z-30 h-1 overflow-hidden rounded-full bg-white/20"><div className="h-full w-full rounded-full bg-lime shadow-[0_0_12px_rgba(163,230,53,.7)]" /></div>
             <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4">
               <div className="flex items-center gap-2.5">
                 <span className={"rounded-full border-2 p-[2px] " + (activeStory.verifiedToday ? "border-lime" : "border-dashed border-amber")}>
@@ -155,7 +162,7 @@ export function SquadStories({
 
             <div className="relative z-10 border-t border-white/10 bg-[#111114] px-4 pb-5 pt-4">
               <p className="mb-3 text-center text-xs font-semibold text-zinc-300">{activeStory.habitTitle}</p>
-              {activeStory.capturedAt && <p className="mb-3 text-center text-[10px] text-zinc-500">{new Date(activeStory.capturedAt).toLocaleString()}</p>}
+              {activeStory.capturedAt && <p className="mb-3 text-center text-[10px] text-zinc-500">{mounted ? new Date(activeStory.capturedAt).toLocaleString() : " "}</p>}
               {activeStory.locked && <p className="mb-3 text-center text-[10px] text-amber-200">Complete today&apos;s vow to unlock</p>}
               {activeStory.proofId && !activeStory.locked && <StoryReactions story={activeStory} />}
               {!activeStory.verifiedToday && <p className="text-center text-[10px] text-zinc-500">A little consistency goes a long way.</p>}

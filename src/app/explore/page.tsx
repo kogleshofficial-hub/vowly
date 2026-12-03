@@ -26,7 +26,7 @@ export default async function ExplorePage() {
 
   return (
     <main className="w-full pb-8">
-      <header className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_40%),#111114] p-5">
+      <header className="surface-card overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_40%),#111114] p-5 sm:p-6">
         <div className="flex items-center gap-2 text-lime">
           <Compass size={17} />
           <p className="text-[10px] font-black tracking-[.2em]">COMMUNITY</p>

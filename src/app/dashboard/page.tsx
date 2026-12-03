@@ -85,7 +85,7 @@ function InstantDemoDashboard() {
 
   return (
     <main className="space-y-5 pb-10">
-      <section className="rounded-[24px] border border-lime/20 bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.12),transparent_40%),#111114] p-5">
+      <section className="surface-card overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.12),transparent_40%),#111114] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-black tracking-[.2em] text-lime">INSTANT DEMO · LOCAL PREVIEW</p>
@@ -329,7 +329,7 @@ export default async function DashboardPage({
           <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
 
           {pendingMembers.length > 0 && (
-            <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+            <section className="surface-card rounded-2xl p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">KEEP THE CIRCLE MOVING</p>
                 <span className="text-[9px] text-amber">{pendingMembers.length} pending</span>
@@ -384,7 +384,7 @@ export default async function DashboardPage({
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+          <section className="surface-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">GROW YOUR CIRCLE</p>
@@ -405,7 +405,7 @@ export default async function DashboardPage({
         </>
       ) : (
         <section className="space-y-4">
-          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <div className="surface-card rounded-2xl p-5">
             <div className="flex items-center gap-2 text-lime"><Users size={18} /><h2 className="text-sm font-bold text-white">Create your squad</h2></div>
             <p className="mt-2 text-xs leading-5 text-zinc-500">Choose a habit, set a deadline, and invite people to keep you accountable.</p>
             <form action={createSquadAction} className="mt-4 space-y-3">
@@ -416,7 +416,7 @@ export default async function DashboardPage({
               <button className="w-full rounded-xl bg-lime py-3.5 text-sm font-extrabold text-black">Create squad</button>
             </form>
           </div>
-          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+          <div className="surface-card rounded-2xl p-5">
             <h2 className="text-sm font-bold">Join with an invite code</h2>
             <form action={joinSquadAction} className="mt-4 space-y-3">
               <input name="code" required minLength={6} maxLength={6} defaultValue={inviteCode} placeholder="6-CHARACTER CODE" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 font-mono uppercase tracking-[.2em]" />

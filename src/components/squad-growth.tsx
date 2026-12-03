@@ -74,7 +74,7 @@ export function NudgeAlertBanner({
   if (!visible) return null;
 
   return (
-    <section className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber/25 bg-amber/[0.08] p-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="surface-card mb-5 flex flex-col gap-3 rounded-2xl border-amber/25 bg-[linear-gradient(135deg,rgba(245,158,11,.08),transparent_68%),#111114] p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-xs font-bold text-amber">⚡ {teammateName} nudged you</p>
         <p className="mt-1 text-xs leading-5 text-zinc-300">Check in before midnight to protect the squad streak.</p>
@@ -84,7 +84,7 @@ export function NudgeAlertBanner({
           type="button"
           onClick={openProof}
           disabled={busy}
-          className="rounded-xl bg-lime px-3 py-2.5 text-xs font-black text-ink disabled:opacity-50"
+          className="btn-primary rounded-xl px-3 py-2.5 text-xs disabled:opacity-50"
         >
           Snap Proof Now
         </button>
@@ -214,7 +214,7 @@ function JoinOpenSquadButton({ squadId, canJoin }: { squadId: string; canJoin: b
         type="button"
         disabled={!canJoin || busy}
         onClick={join}
-        className="w-full rounded-xl bg-lime py-3 text-xs font-black text-ink disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
+        className="btn-primary w-full rounded-xl py-3 text-xs disabled:cursor-not-allowed disabled:border-zinc-700 disabled:bg-zinc-800 disabled:text-zinc-500"
       >
         {busy ? "Joining..." : canJoin ? "Join Squad" : "Already in a squad"}
       </button>
@@ -246,7 +246,7 @@ export function OpenSquadsLobby({
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {squads.map((squad) => (
-            <article key={squad.squad_id} className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+            <article key={squad.squad_id} className="surface-card rounded-2xl p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-2 py-1 text-[9px] font-bold text-lime">{squad.category}</span>

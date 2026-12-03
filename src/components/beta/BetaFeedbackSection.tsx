@@ -53,6 +53,12 @@ export function BetaFeedbackSection({
 }) {
   const { userId } = useVowlyStore();
   const [rating, setRating] = useState(5);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const [category, setCategory] = useState<ReviewCategory>("Praise");
   const [message, setMessage] = useState("");
   const [reviews, setReviews] = useState<BetaReview[]>([]);
@@ -298,7 +304,7 @@ export function BetaFeedbackSection({
                       @{review.username}
                     </p>
                     <p className="text-[9px] text-zinc-600">
-                      {formatDate(review.created_at)}
+                      {mounted ? formatDate(review.created_at) : " "}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5" aria-label={review.rating + " out of 5 stars"}>

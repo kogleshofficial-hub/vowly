@@ -223,7 +223,7 @@ export function StreakShareModal(props: Props) {
         onClick={() => setOpen(true)}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-lime/25 bg-lime/[0.07] px-3 py-2.5 text-[11px] font-bold text-lime transition active:scale-95"
       >
-        <Share2 size={14} /> Share Story Card
+        <Share2 size={14} /> Share 9:16 Story Card
       </button>
       {open && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Share your VOWLY story card">

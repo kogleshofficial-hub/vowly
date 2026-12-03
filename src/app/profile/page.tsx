@@ -72,11 +72,11 @@ export default async function ProfilePage() {
 
   return (
     <div className="w-full space-y-6">
-      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114]">
-        <div className="h-24 bg-[radial-gradient(ellipse_at_20%_0%,rgba(163,230,53,.18),transparent_65%),linear-gradient(120deg,#15191a,#111114)]" />
+      <section className="surface-card overflow-hidden rounded-[26px]">
+        <div className="relative h-32 overflow-hidden bg-[radial-gradient(ellipse_at_18%_0%,rgba(163,230,53,.28),transparent_54%),radial-gradient(ellipse_at_88%_45%,rgba(56,189,248,.09),transparent_48%),linear-gradient(120deg,#15191a,#111114)]"><div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-lime/40 to-transparent" /></div>
         <div className="px-5 pb-5">
           <div className="-mt-8 flex items-end justify-between gap-3">
-            <UserAvatar currentUser size={64} className="border-4 border-[#111114] text-2xl" />
+            <span className="rounded-full bg-gradient-to-br from-lime via-lime/70 to-sky-400 p-[3px] shadow-[0_0_30px_rgba(163,230,53,.2)]"><UserAvatar currentUser size={82} className="border-4 border-[#111114] text-2xl" /></span>
             <span className={preferences.profile_visibility ? "rounded-full bg-lime/10 px-3 py-1.5 text-[9px] font-bold text-lime" : "rounded-full bg-zinc-800 px-3 py-1.5 text-[9px] font-bold text-zinc-400"}>
               {preferences.profile_visibility ? "PUBLIC PROFILE" : "PRIVATE PROFILE"}
             </span>
@@ -94,31 +94,31 @@ export default async function ProfilePage() {
             <span className="font-semibold text-zinc-300">{profile.rank_tier}</span>
             <span className="font-mono text-zinc-500">{profile.xp_points.toLocaleString()} / {rankProgress.next.toLocaleString()} XP · {rankProgress.label}</span>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-800">
-            <div className="h-full rounded-full bg-lime transition-all" style={{ width: rankProgress.progress + "%" }} />
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-800">
+            <div className="h-full rounded-full bg-gradient-to-r from-lime to-sky transition-all" style={{ width: rankProgress.progress + "%" }} />
           </div>
         </div>
       </section>
 
       <section className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+        <div className="surface-card rounded-2xl p-3 sm:p-4">
           <Flame size={16} className="text-amber" />
           <p className="mt-3 text-xl font-black">{profile.current_streak}</p>
           <p className="mt-1 text-[9px] leading-4 text-zinc-500">Current streak</p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+        <div className="surface-card rounded-2xl p-3 sm:p-4">
           <Trophy size={16} className="text-lime" />
           <p className="mt-3 text-xl font-black">{profile.longest_streak}</p>
           <p className="mt-1 text-[9px] leading-4 text-zinc-500">Longest streak</p>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#111114] p-3">
+        <div className="surface-card rounded-2xl p-3 sm:p-4">
           <ShieldCheck size={16} className="text-sky-400" />
           <p className="mt-3 text-xl font-black">{countResult.count ?? 0}</p>
           <p className="mt-1 text-[9px] leading-4 text-zinc-500">Vows kept</p>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+      <section className="surface-card rounded-2xl p-4 sm:p-5">
         <div className="flex items-end justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold">90-day consistency</h2>
@@ -126,7 +126,7 @@ export default async function ProfilePage() {
           </div>
           <p className="text-[10px] text-zinc-600">{days.filter((day) => day.proof).length} of 90 days</p>
         </div>
-        <div className="mt-4 grid grid-flow-col grid-cols-[repeat(13,minmax(0,1fr))] grid-rows-7 gap-1">
+        <div className="mt-5 grid grid-flow-col grid-cols-[repeat(13,minmax(0,1fr))] grid-rows-7 gap-1.5">
           {days.map((day) => (
             <span
               key={day.date}
@@ -158,9 +158,9 @@ export default async function ProfilePage() {
             Your check-in photos will appear here after you submit your first proof.
           </div>
         ) : (
-          <div className="mt-4 grid grid-cols-3 gap-1.5">
+          <div className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-2">
             {signedProofs.map((proof) => (
-              <div key={proof.id} className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.06] bg-zinc-900">
+              <div key={proof.id} className="group relative aspect-square overflow-hidden rounded-xl border border-white/[0.06] bg-zinc-900">
                 {proof.signedUrl ? (
                   <Image
                     src={proof.signedUrl}
@@ -168,7 +168,7 @@ export default async function ProfilePage() {
                     width={160}
                     height={160}
                     unoptimized
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-zinc-600"><ShieldCheck size={20} /></div>

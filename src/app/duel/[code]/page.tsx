@@ -112,7 +112,7 @@ export default async function DuelInvitePage({
             <p className="mt-4 text-center text-[10px] leading-5 text-zinc-600">Free to join. No payments or deposits. Your private proof photos remain inside your squad.</p>
           </div>
         </section>
-        <p className="mt-6 text-center text-[10px] text-zinc-600">VOWLY · Prove Your Word</p>
+        <p className="mt-6 text-center text-[10px] text-zinc-600">© 2026 VOWLY · Prove Your Word</p>
       </div>
     </main>
   );

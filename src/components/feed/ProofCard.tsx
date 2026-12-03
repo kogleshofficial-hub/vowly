@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { VouchButton } from "@/components/vouch-button";
@@ -132,22 +133,30 @@ export function ProofCard({
 
   async function react(type: "respect" | "fire" | "lightning") {
     if (sample || busy || proof.locked) return;
+    const previousCount = counts[type];
+    const previousReacted = reacted[type];
     setBusy(true);
     setNotice("");
-    const { data, error } = await createClient().rpc("toggle_proof_reaction", {
-      p_proof_id: proof.id,
-      p_reaction_type: type,
-    });
-    if (error) {
-      setNotice("Reaction could not be saved. Try again.");
-    } else {
+    setCounts((current) => ({ ...current, [type]: Math.max(0, current[type] + (previousReacted ? -1 : 1)) }));
+    setReacted((current) => ({ ...current, [type]: !previousReacted }));
+    try {
+      const { data, error } = await createClient().rpc("toggle_proof_reaction", {
+        p_proof_id: proof.id,
+        p_reaction_type: type,
+      });
+      if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
       if (row) {
         setCounts((current) => ({ ...current, [type]: Number(row.reaction_count) || 0 }));
         setReacted((current) => ({ ...current, [type]: Boolean(row.reacted) }));
       }
+    } catch {
+      setCounts((current) => ({ ...current, [type]: previousCount }));
+      setReacted((current) => ({ ...current, [type]: previousReacted }));
+      setNotice("Reaction could not be saved. Try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   function doubleTap() {
@@ -192,7 +201,7 @@ export function ProofCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#111114] shadow-[0_16px_50px_rgba(0,0,0,.18)]">
+    <article className="surface-card overflow-hidden rounded-[26px] shadow-card-float">
       <div className="flex items-start gap-3 px-4 pb-3 pt-4 sm:px-5">
         <UserAvatar name={proof.display_name} username={proof.username} avatarUrl={proof.avatar_url} size={42} currentUser={ownProof} />
         <div className="min-w-0 flex-1">
@@ -201,7 +210,7 @@ export function ProofCard({
             <span className="rounded-full border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">{proof.rank_tier || "Initiate"}</span>
             {proof.peer_witnessed && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
           </div>
-          <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : mounted ? relativeTime(proof.created_at) : "—"}</p>
+          <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : mounted ? relativeTime(proof.created_at) : " "}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="max-w-full truncate rounded-full border border-lime/15 bg-lime/[0.07] px-2.5 py-1 text-[10px] font-semibold text-lime">{proof.habit_title || "Daily vow"}</span>
             <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
@@ -252,7 +261,7 @@ export function ProofCard({
         {proof.locked && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 px-5 text-center text-white">
             <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-xl"><LockKeyhole size={19} /></span>
-            <p className="mt-3 text-sm font-extrabold">Complete today&apos;s vow to unlock</p>
+            <p className="mt-3 text-sm font-extrabold">Snap today&apos;s vow to unlock</p>
             <p className="mt-1 text-[10px] text-white/65">Your squad is showing up. Take your turn.</p>
           </div>
         )}
@@ -268,7 +277,14 @@ export function ProofCard({
 
         {showBump && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="animate-bounce text-7xl drop-shadow-[0_8px_25px_rgba(0,0,0,.45)]">👏</span>
+            <motion.span
+              initial={{ opacity: 0, scale: 0.35, rotate: -18 }}
+              animate={{ opacity: [0, 1, 0], scale: [0.35, 1.18, 1], rotate: [-18, 7, 0] }}
+              transition={{ type: "spring", stiffness: 420, damping: 18, duration: 0.78 }}
+              className="flex h-28 w-28 items-center justify-center rounded-full border border-lime/35 bg-lime/15 text-lime shadow-[0_0_70px_rgba(163,230,53,.28)] backdrop-blur-md"
+            >
+              <ShieldCheck size={62} strokeWidth={1.8} />
+            </motion.span>
           </div>
         )}
       </div>

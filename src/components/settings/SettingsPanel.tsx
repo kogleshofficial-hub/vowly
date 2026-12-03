@@ -204,7 +204,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
 
   return (
     <form onSubmit={save} className="space-y-5">
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6">
+      <section className="surface-card rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-lime/[0.08] p-2 text-lime"><Eye size={17} /></div>
           <div>
@@ -263,13 +263,13 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               onChange={(event) => update("display_name", event.target.value.slice(0, 48))}
               maxLength={48}
               placeholder="Your name"
-              className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
             />
           </label>
 
           <label className="block text-xs font-semibold text-zinc-400">
             Username
-            <div className="mt-2 flex items-center rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 focus-within:border-lime/50">
+            <div className="mt-2 flex items-center rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 focus-within:border-lime/50">
               <span className="text-sm text-zinc-600">@</span>
               <input
                 value={form.username}
@@ -291,7 +291,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               maxLength={120}
               rows={3}
               placeholder="A short note about you."
-              className="mt-2 w-full resize-none rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full resize-none rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
             />
             <span className="mt-1 block text-right text-[10px] font-normal tabular-nums text-zinc-600">{form.bio.length}/120</span>
           </label>
@@ -303,7 +303,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               onChange={(event) => update("primary_habit", event.target.value.slice(0, 120))}
               maxLength={120}
               placeholder="Reading, running, daily practice..."
-              className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
             />
           </label>
         </div>
@@ -329,7 +329,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6">
+      <section className="surface-card rounded-2xl p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-lime/[0.08] p-2 text-lime"><LockKeyhole size={17} /></div>
           <div>
@@ -365,7 +365,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+      <section className="surface-card rounded-2xl p-5">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-amber/[0.08] p-2 text-amber"><ShieldCheck size={17} /></div>
           <div>
@@ -378,7 +378,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
           <select
             value={String(form.daily_deadline_hour)}
             onChange={(event) => update("daily_deadline_hour", Number(event.target.value))}
-            className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+            className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
           >
             {Array.from({ length: 24 }, (_, hour) => (
               <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>
@@ -395,13 +395,14 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+      <section className="surface-card rounded-2xl p-5">
         <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">ABOUT VOWLY</p>
         <h2 className="mt-2 text-base font-bold">Keep the promise. Together.</h2>
         <p className="mt-2 text-xs leading-5 text-zinc-500">
           VOWLY is built around private check-ins, small squads and steady personal progress.
         </p>
-        <p className="mt-4 text-xs text-zinc-500">VOWLY · Prove Your Word · Built by Koglesh R. Murugan</p>
+        <p className="mt-4 text-xs font-semibold text-zinc-300">Founded by Koglesh R. Murugan</p>
+        <p className="mt-2 text-[10px] text-zinc-600">© 2026 VOWLY · Prove Your Word</p>
       </section>
 
       {(message || error) && (
@@ -413,7 +414,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
       <button
         type="submit"
         disabled={busy}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-3.5 text-sm font-extrabold text-ink transition hover:bg-lime/90 active:scale-[.98] disabled:opacity-50"
+        className="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm transition disabled:opacity-50"
       >
         <Save size={16} />{busy ? "Saving settings..." : "Save changes"}
       </button>

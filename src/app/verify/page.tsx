@@ -75,6 +75,12 @@ export default function VerifyPage() {
   const [postPublic, setPostPublic] = useState(false);
   const [caption, setCaption] = useState("");
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -250,13 +256,13 @@ export default function VerifyPage() {
     }
   }
 
-  const captureTime = result
+  const captureTime = result && mounted
     ? new Date(result.capturedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : "";
+    : " ";
   const selectedHabit = habitOptions.find((option) => option.key === selectedHabitKey);
 
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-[560px] flex-col pb-24">
+    <main className="mx-auto flex min-h-[calc(100vh-8rem)] w-full max-w-[620px] flex-col pb-24">
       <header className="flex items-center justify-between pb-5 pt-1">
         <button type="button" onClick={() => router.back()} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] text-zinc-400" aria-label="Go back"><ArrowLeft size={17} /></button>
         <span className="text-sm font-black tracking-[.2em]">VOWLY</span>
@@ -322,12 +328,13 @@ export default function VerifyPage() {
         </div>
       )}
 
-      <div className="relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] border border-white/[0.09] bg-zinc-950 shadow-[0_18px_55px_rgba(0,0,0,.25)]">
+      <div className="relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] border border-white/[0.09] bg-zinc-950 shadow-card-float">
         {result ? (
           <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(163,230,53,.16),transparent_45%),#09090B] p-7 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full border border-lime/25 bg-lime/10 text-lime"><CheckCircle2 size={34} /></span>
             <p className="mt-5 text-[10px] font-black tracking-[.2em] text-lime">CAPTURE QUALITY PASSED</p>
-            <h2 className="mt-2 text-4xl font-black">+{result.xp} XP</h2>
+            <h2 className="mt-2 text-4xl font-black tabular-nums">+{result.xp} XP</h2>
+            {shareContext && <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-amber/20 bg-amber/[0.07] px-3 py-1.5 text-[11px] font-semibold text-amber"><span aria-hidden="true">🔥</span> {shareContext.streak} day streak</p>}
             <p className="mt-2 text-sm text-zinc-300">Live capture received · {captureTime}</p>
             <span className={"mt-4 rounded-full border px-3 py-1.5 text-[9px] font-black tracking-wider " + (result.isPublic ? "border-lime/25 bg-lime/10 text-lime" : "border-white/10 bg-white/[0.04] text-zinc-400")}>{result.isPublic ? "POSTED TO EXPLORE PUBLIC" : "SQUAD ONLY"}</span>
             {result.caption && <p className="mt-3 text-xs text-zinc-400">{result.caption}</p>}
@@ -337,6 +344,7 @@ export default function VerifyPage() {
         ) : (
           <>
             <video ref={video} autoPlay playsInline muted className="h-full w-full object-cover" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-4 z-10"><span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-2 border-t-2 border-lime/80" /><span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-2 border-t-2 border-lime/80" /><span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-2 border-l-2 border-lime/80" /><span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-2 border-r-2 border-lime/80" /></div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-12 text-[9px] font-bold tracking-[.15em] text-white/65">
               <span>LIVE CAMERA</span>
               <span>4:5 CAPTURE</span>
@@ -373,8 +381,8 @@ export default function VerifyPage() {
       ) : (
         <div className="mt-4 flex gap-3">
           <button type="button" onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-300" aria-label="Switch camera"><SwitchCamera size={20} /></button>
-          <button type="button" disabled={busy || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-lime py-4 text-sm font-black text-black shadow-[0_10px_30px_rgba(163,230,53,.16)] transition active:scale-[.99] disabled:opacity-50">
-            <Camera size={18} />{busy ? "Submitting proof..." : "Capture live proof"}
+          <button type="button" disabled={busy || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-sm disabled:opacity-50">
+            <Camera size={18} />{busy ? "Verifying vow..." : "Verify Vow"}
           </button>
         </div>
       )}

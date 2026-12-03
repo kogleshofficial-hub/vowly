@@ -174,7 +174,7 @@ export function ExploreFeed({
         <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[9px] font-semibold text-zinc-500"><Flame size={11} className="text-amber" /> {entries.length} real posts</span>
       </div>
 
-      <div className="mt-4 flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#111114] p-1.5">
+      <div className="mt-4 flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#111114] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -191,13 +191,13 @@ export function ExploreFeed({
       {error && <p role="alert" className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5 text-[11px] text-amber-200">{error} Example community cards are shown below.</p>}
 
       {visible.length === 0 ? (
-        <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[#111114] p-6 text-center">
+        <div className="surface-card mt-5 rounded-2xl p-6 text-center">
           <Sparkles size={24} className="mx-auto text-lime" />
           <p className="mt-3 text-sm font-bold">The 5AM circle is waiting for its first post</p>
           <p className="mt-1 text-xs text-zinc-500">Share a public morning check-in to join the feed.</p>
         </div>
       ) : (
-        <div className="mt-5 space-y-5">
+        <div className="mt-5 space-y-6">
           {visible.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
         </div>
       )}

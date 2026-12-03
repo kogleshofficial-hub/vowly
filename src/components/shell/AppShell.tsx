@@ -56,8 +56,8 @@ const navItems = [
   { href: "/explore", label: "Explore Public", icon: Compass },
   { href: "/squads", label: "My Squads", icon: Users },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/profile", label: "Profile & Heatmap", icon: UserRound },
-  { href: "/settings", label: "Settings & Privacy", icon: Settings },
+  { href: "/profile", label: "Profile", icon: UserRound },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 const mobileItems = [
@@ -140,14 +140,16 @@ function CountdownCard({
     .join(":");
   const color = completed
     ? "#A3E635"
-    : remaining < 2 * 60 * 60 * 1000
-      ? "#EF4444"
-      : "#F59E0B";
+    : !mounted
+      ? "#52525B"
+      : remaining < 2 * 60 * 60 * 1000
+        ? "#EF4444"
+        : "#F59E0B";
   const progress = Math.min(1, remaining / (24 * 60 * 60 * 1000));
   const circumference = 2 * Math.PI * 27;
 
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+    <section className="surface-card surface-card-hover rounded-2xl p-4">
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-bold tracking-[.17em] text-zinc-500">
           DAILY DEADLINE
@@ -186,10 +188,10 @@ function CountdownCard({
           </p>
           <p className="mt-1 text-[11px] leading-4 text-zinc-500">
             {completed
-              ? "Your check-in is recorded for today."
+              ? "Verified Today"
               : now !== null && remaining === 0
                 ? "The selected deadline has passed."
-                : "Time remaining to check in."}
+                : "Due Tonight"}
           </p>
         </div>
       </div>
@@ -220,7 +222,7 @@ function RightContextPanel({
   }
 
   return (
-    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
+    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#09090B]/95 px-5 py-6 xl:flex">
       {profile.showDeadlineCountdown && (
         <CountdownCard
           deadlineHour={profile.deadlineHour}
@@ -228,7 +230,7 @@ function RightContextPanel({
         />
       )}
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+      <section className="surface-card surface-card-hover rounded-2xl p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold tracking-[.17em] text-zinc-500">
@@ -282,7 +284,7 @@ function RightContextPanel({
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 py-2.5 text-xs font-semibold text-zinc-300 transition hover:border-lime/40 hover:text-lime active:scale-[.98]"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? "Copied!" : "Copy invite link"}
+              {copied ? "Copied" : "Copy invite link"}
             </button>
           </>
         ) : (
@@ -292,7 +294,7 @@ function RightContextPanel({
         )}
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+      <section className="surface-card surface-card-hover rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <p className="text-[10px] font-bold tracking-[.17em] text-zinc-500">
             PUBLIC STREAKS
@@ -304,7 +306,7 @@ function RightContextPanel({
             {topUsers.slice(0, 3).map((entry, index) => (
               <div key={entry.username} className="flex items-center gap-2.5">
                 <span className="w-5 font-mono text-xs text-zinc-600">
-                  {String(index + 1).padStart(2, "0")}
+                  {index === 0 ? "🥇" : index === 1 ? "🥈" : "🥉"}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-300">
                   @{entry.username}
@@ -363,15 +365,15 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-50">
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#09090B]/85 px-4 backdrop-blur-xl md:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#09090B]/85 px-4 backdrop-blur-xl xl:hidden">
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
           <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
           <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-2.5 py-1.5 text-[10px] font-bold text-amber">
-            <Flame size={11} className="mr-1 inline" />{user.currentStreak}d
+            <Flame size={11} className="mr-1 inline" />{liveUser.currentStreak}d
           </span>
           <span className="rounded-full border border-white/[0.08] px-2.5 py-1.5 font-mono text-[10px] text-lime">
-            {user.xp.toLocaleString()} XP
+            {liveUser.xp.toLocaleString()} XP
           </span>
           <button
             type="button"
@@ -385,7 +387,7 @@ export function AppShell({
         </div>
       </header>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[76px] flex-col items-center border-r border-white/[0.08] bg-[#09090B] py-6 md:flex xl:hidden">
+      <aside className="hidden">
         <Link href="/dashboard" aria-label="VOWLY home">
           <VowlyLogo size="sm" wordmark={false} />
         </Link>
@@ -416,7 +418,7 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-64 flex-col border-r border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
+      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[260px] flex-col border-r border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
@@ -425,7 +427,7 @@ export function AppShell({
         </Link>
         <Link
           href="/verify"
-          className="mt-8 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime px-4 text-sm font-extrabold text-ink transition hover:bg-lime/90 active:scale-[.97]"
+          className="btn-primary mt-8 flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm transition"
         >
           <Camera size={17} /> Snap Daily Proof
         </Link>
@@ -441,7 +443,7 @@ export function AppShell({
               >
                 {active && (
                   <motion.span
-                    layoutId="activeNavPill"
+                    layoutId="sidebar-active-pill"
                     className="absolute inset-0 rounded-xl border border-lime/15 bg-lime/[0.07]"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
@@ -472,19 +474,19 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="mx-auto min-h-screen w-full pt-14 md:pl-[76px] md:pt-0 xl:pl-64 xl:pr-[340px]">
-        <div className="mx-auto min-h-screen w-full max-w-[640px] px-4 pb-28 pt-5 md:px-6 md:pb-10 md:pt-7">
-          <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 md:flex">
+      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[260px] xl:pr-[340px]">
+        <div className="mx-auto min-h-screen w-full max-w-[620px] px-4 pb-28 pt-5 sm:px-6 xl:pb-10 xl:pt-7">
+          <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 xl:flex">
             <div>
               <p className="text-[10px] font-bold tracking-[.18em] text-zinc-600">VOWLY WORKSPACE</p>
               <p className="mt-1 text-sm font-semibold text-zinc-200">{activeLabel}</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full border border-amber/15 bg-amber/[0.06] px-3 py-1.5 text-[11px] font-bold text-amber">
-                <Flame size={12} className="mr-1 inline" />{user.currentStreak} day streak
+                <Flame size={12} className="mr-1 inline" />{liveUser.currentStreak} day streak
               </span>
               <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[11px] text-lime">
-                {user.xp.toLocaleString()} XP
+                {liveUser.xp.toLocaleString()} XP
               </span>
               <button
                 type="button"
@@ -506,7 +508,7 @@ export function AppShell({
           )}
 
           <footer className="mt-10 border-t border-white/[0.06] pt-4 text-center text-[10px] text-zinc-600">
-            VOWLY · Prove Your Word · Built by Koglesh R. Murugan
+            © 2026 VOWLY · Prove Your Word
           </footer>
         </div>
       </div>
@@ -516,14 +518,14 @@ export function AppShell({
         topUsers={topUsers}
       />
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#09090B]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#09090B]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
         {mobileItems.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
           if (item.href === "/verify") {
             return (
               <Link key={item.href} href={item.href} className="flex items-center justify-center">
-                <span className="flex h-12 w-12 -translate-y-2 items-center justify-center rounded-2xl bg-lime text-ink shadow-[0_0_22px_rgba(163,230,53,.18)] transition active:scale-[.94]">
+                <span className="btn-primary flex h-12 w-12 -translate-y-2 items-center justify-center rounded-2xl shadow-[0_0_22px_rgba(163,230,53,.18)]">
                   <Camera size={21} strokeWidth={2.5} />
                 </span>
               </Link>

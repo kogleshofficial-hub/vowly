@@ -30,6 +30,7 @@ export function VowlyLogo({
         width={selected.icon}
         height={selected.icon}
         viewBox="0 0 48 48"
+        className="rounded-xl border border-lime/15 bg-lime/[0.045] p-1"
         fill="none"
         role="img"
         aria-hidden="true"

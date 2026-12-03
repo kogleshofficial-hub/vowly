@@ -36,7 +36,7 @@ export function VouchButton({ proofId, initialCount, initiallyVouched, isOwnProo
       type="button"
       disabled={busy || vouched || isOwnProof}
       onClick={vouch}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-lime/20 bg-lime/[0.07] px-3 py-2 text-[11px] font-bold text-lime transition active:scale-95 disabled:cursor-default disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-lime/20 bg-lime/[0.07] px-3 py-2 text-[11px] font-bold text-lime transition hover:bg-lime/[0.12] active:scale-95 disabled:cursor-default disabled:opacity-60"
     >
       {vouched ? <Check size={13} /> : <ShieldCheck size={13} />}
       {vouched ? "Vouched" : isOwnProof ? "Your proof" : busy ? "Vouching..." : "Vouch"}

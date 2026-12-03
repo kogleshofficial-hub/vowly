@@ -43,7 +43,7 @@ export default async function SharePage({ params }: { params: Promise<{ proofId:
           <div className="text-right"><p className="text-xs text-zinc-500">XP EARNED</p><p className="mt-1 text-3xl font-black text-lime">+{card.xpEarned}</p></div>
         </div>
         <div className="border-t border-zinc-700 pt-5"><p className="text-lg font-bold">{card.username}</p><p className="mt-1 text-xs text-zinc-500">{card.rankTier} · {card.proofDate}</p></div>
-        <p className="mt-8 text-center text-[10px] font-bold tracking-[.22em] text-zinc-600">KEEP THE PROMISE. TOGETHER.</p>
+        <p className="mt-8 text-center text-[10px] font-bold tracking-[.22em] text-zinc-600">© 2026 VOWLY · PROVE YOUR WORD</p>
       </div>
     </article>
     <ShareCardActions card={card} />

@@ -66,13 +66,16 @@ export default async function SquadsPage() {
           .select("user_id,username,display_name,avatar_url,rank_tier")
           .in("user_id", memberIds),
         db.from("daily_proofs")
-          .select("user_id,proof_date")
+          .select("id,user_id,proof_date")
           .eq("squad_id", squad.id)
           .gte("proof_date", weekStartKey)
           .lte("proof_date", todayKey),
       ]);
       const profileMap = new Map(((peerResult.data ?? []) as Peer[]).map((peer) => [peer.user_id, peer]));
       const weeklyProofRows = proofResult.data ?? [];
+      const { data: reactionRows } = weeklyProofRows.length > 0
+        ? await db.from("proof_reactions").select("proof_id,reaction_type").in("proof_id", weeklyProofRows.map((proof) => proof.id))
+        : { data: [] as { proof_id: string; reaction_type: string }[] };
       const verified = new Set(weeklyProofRows.filter((proof) => proof.proof_date === todayKey).map((proof) => proof.user_id));
       const canManageDiscovery = membership.role === "owner";
 
@@ -159,13 +162,16 @@ export default async function SquadsPage() {
                 userId: member.user_id,
                 name: profileMap.get(member.user_id)?.display_name || profileMap.get(member.user_id)?.username || "Squad member",
               }))}
-              proofs={weeklyProofRows.map((proof) => ({
-                userId: proof.user_id,
-                proofDate: proof.proof_date,
-                respectCount: 0,
-                fireCount: 0,
-                lightningCount: 0,
-              }))}
+              proofs={weeklyProofRows.map((proof) => {
+                const reactions = (reactionRows ?? []).filter((reaction) => reaction.proof_id === proof.id);
+                return {
+                  userId: proof.user_id,
+                  proofDate: proof.proof_date,
+                  respectCount: reactions.filter((reaction) => reaction.reaction_type === "respect").length,
+                  fireCount: reactions.filter((reaction) => reaction.reaction_type === "fire").length,
+                  lightningCount: reactions.filter((reaction) => reaction.reaction_type === "lightning").length,
+                };
+              })}
             />
             {canManageDiscovery && (
               <form action={updateSquadMissionTagAction} className="mt-4 flex flex-wrap items-center gap-2">

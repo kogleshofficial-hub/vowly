@@ -350,6 +350,7 @@ export function ProofCard({
               habitTitle={proof.habit_title || "My daily habit"}
               squadName={proof.squad_name || "My VOWLY squad"}
               capturedAt={proof.captured_at}
+              captureQualityPassed={proof.capture_quality_passed}
               squadStatus={squadStatus || "Squad check-in recorded"}
             />
           </div>

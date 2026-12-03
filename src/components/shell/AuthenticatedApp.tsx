@@ -68,7 +68,7 @@ export async function AuthenticatedApp({ children }: Props) {
       const [peerResult, proofResult] = await Promise.all([
         db
           .from("squad_peer_profiles")
-          .select("user_id,username,avatar_url")
+          .select("user_id,username,avatar_url,display_name")
           .in("user_id", memberIds),
         db
           .from("daily_proofs")
@@ -88,10 +88,8 @@ export async function AuthenticatedApp({ children }: Props) {
         const peer = peers.get(member.user_id);
         return {
           userId: member.user_id,
-          username:
-            member.user_id === user.id
-              ? preferences.display_name || profile.username
-              : peer?.username ?? "Squad member",
+          username: peer?.username ?? (member.user_id === user.id ? profile.username : "Squad member"),
+          displayName: peer?.display_name || (member.user_id === user.id ? preferences.display_name || profile.username : peer?.username ?? "Squad member"),
           avatarUrl: peer?.avatar_url ?? null,
           habitTitle: member.habit_title,
           verifiedToday: verified.has(member.user_id),
@@ -125,7 +123,22 @@ export async function AuthenticatedApp({ children }: Props) {
     }));
 
   return (
-    <VowlyStoreProvider>
+    <VowlyStoreProvider
+      userId={user.id}
+      initialProfile={{
+        displayName: preferences.display_name || profile.username,
+        username: profile.username,
+        bio: preferences.bio || "",
+        avatarUrl: profile.avatar_url,
+        primaryHabit: preferences.primary_habit || "",
+        isPublic: preferences.profile_visibility,
+        blurProofs: preferences.auto_blur_squad_proofs,
+        deadlineHour: preferences.daily_deadline_hour,
+        avatarAccent: preferences.avatar_accent,
+        showDeadlineCountdown: preferences.show_deadline_countdown,
+        remindersEnabled: preferences.reminders_enabled,
+      }}
+    >
       <AppShell
         user={{
           username: profile.username,

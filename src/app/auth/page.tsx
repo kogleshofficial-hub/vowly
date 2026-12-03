@@ -196,7 +196,7 @@ export default function AuthPage() {
             VOWLY
           </Link>
           <p className="mt-16 text-[10px] font-bold tracking-[0.14em] text-[#D95D39]">SMALL SQUAD · REAL FOLLOW-THROUGH</p>
-          <h1 className="mt-4 font-display text-6xl font-extrabold leading-[0.98] tracking-[-0.06em]">A promise feels different when someone sees you keep it.</h1>
+          <h2 className="mt-4 font-display text-6xl font-extrabold leading-[0.98] tracking-[-0.06em]">A promise feels different when someone sees you keep it.</h2>
           <p className="mt-6 max-w-[440px] text-base leading-7 text-[#525866]">Make a daily vow, check in with visual proof, and build a steady record with people you trust.</p>
           <div className="mt-10 flex items-center gap-3 border-t border-[#111315]/[0.08] pt-5 text-xs text-[#525866]">
             <ShieldCheck size={16} className="text-[#15803D]" />

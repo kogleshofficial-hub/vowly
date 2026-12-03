@@ -263,7 +263,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               onChange={(event) => update("display_name", event.target.value.slice(0, 48))}
               maxLength={48}
               placeholder="Your name"
-              className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 py-3 text-sm text-[#111315] outline-none focus:border-lime/50"
             />
           </label>
 
@@ -291,7 +291,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               maxLength={120}
               rows={3}
               placeholder="A short note about you."
-              className="mt-2 w-full resize-none rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full resize-none rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 py-3 text-sm text-[#111315] outline-none focus:border-lime/50"
             />
             <span className="mt-1 block text-right text-[10px] font-normal tabular-nums text-zinc-600">{form.bio.length}/120</span>
           </label>
@@ -303,7 +303,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
               onChange={(event) => update("primary_habit", event.target.value.slice(0, 120))}
               maxLength={120}
               placeholder="Reading, running, daily practice..."
-              className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+              className="mt-2 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 py-3 text-sm text-[#111315] outline-none focus:border-lime/50"
             />
           </label>
         </div>
@@ -378,7 +378,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
           <select
             value={String(form.daily_deadline_hour)}
             onChange={(event) => update("daily_deadline_hour", Number(event.target.value))}
-            className="mt-2 w-full rounded-xl border border-white/[0.10] bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+            className="mt-2 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 py-3 text-sm text-[#111315] outline-none focus:border-lime/50"
           >
             {Array.from({ length: 24 }, (_, hour) => (
               <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>

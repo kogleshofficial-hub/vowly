@@ -237,7 +237,7 @@ function RightContextPanel({
   }
 
   return (
-    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#FAF9F6]/95 px-5 py-6 xl:flex">
+    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-[#111315]/[0.08] bg-[#FAF9F6]/95 px-5 py-6 xl:flex">
       <section className="surface-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -416,7 +416,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#FAF9F6]/85 px-4 backdrop-blur-xl xl:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[#111315]/[0.08] bg-[#FAF9F6]/85 px-4 backdrop-blur-xl xl:hidden">
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
           <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
@@ -452,7 +452,7 @@ export function AppShell({
                 href={item.href}
                 aria-label={item.label}
                 title={item.label}
-                className={"relative flex h-11 w-11 items-center justify-center rounded-xl transition " + (active ? "text-lime" : "text-zinc-500 hover:bg-white/[0.05] hover:text-white")}
+                className={"relative flex h-11 w-11 items-center justify-center rounded-xl transition " + (active ? "text-lime" : "text-zinc-500 hover:bg-[#F3F2EE] hover:text-[#111315]")}
               >
                 {active && (
                   <motion.span
@@ -469,7 +469,7 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col border-r border-white/[0.08] bg-[#FAF9F6] px-5 py-6 xl:flex">
+      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col border-r border-[#111315]/[0.08] bg-[#FAF9F6] px-5 py-6 xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
@@ -490,7 +490,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={"relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition " + (active ? "text-lime" : "text-zinc-400 hover:bg-white/[0.04] hover:text-white")}
+                className={"relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition " + (active ? "text-lime" : "text-zinc-400 hover:bg-[#F3F2EE] hover:text-[#111315]")}
               >
                 {active && (
                   <motion.span
@@ -529,7 +529,7 @@ export function AppShell({
         <div className="mx-auto min-h-screen w-full max-w-[620px] px-4 pb-28 pt-5 sm:px-6 xl:pb-10 xl:pt-7">
           <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 xl:flex">
             <div>
-              <p className="text-[10px] font-bold tracking-[.18em] text-zinc-600">VOWLY WORKSPACE</p>
+              <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">VOWLY WORKSPACE</p>
               <p className="mt-1 text-sm font-semibold text-zinc-200">{activeLabel}</p>
             </div>
             <div className="flex items-center gap-2">
@@ -571,7 +571,7 @@ export function AppShell({
         followThroughRate={followThroughRate}
       />
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-[#111315]/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
         {mobileItems.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;

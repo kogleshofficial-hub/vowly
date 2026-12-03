@@ -1,9 +1,29 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Users } from "lucide-react";
+import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteButtons } from "@/components/squad-tools";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import {
+  NudgeButton,
+  OpenSquadsLobby,
+  type OpenSquadEntry,
+  SquadDiscoveryControls,
+} from "@/components/squad-growth";
+
+type Peer = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+};
+
+type Member = {
+  user_id: string;
+  habit_title: string;
+  role: string;
+};
 
 export default async function SquadsPage() {
   const db = await createClient();
@@ -11,86 +31,141 @@ export default async function SquadsPage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const { data: membership } = await db
-    .from("squad_members")
-    .select("squad_id,habit_title,daily_deadline_hour,role")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .maybeSingle();
+  const [{ data: membership }, { data: openRows, error: openError }] = await Promise.all([
+    db.from("squad_members")
+      .select("squad_id,habit_title,daily_deadline_hour,role")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle(),
+    db.rpc("list_open_squads"),
+  ]);
 
-  if (!membership) {
-    return (
-      <div className="w-full">
-        <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR PEOPLE</p>
-        <h1 className="mt-2 text-3xl font-black">My squads</h1>
-        <div className="mt-6 rounded-2xl border border-white/[0.08] bg-[#111114] p-6 text-center">
-          <Users size={26} className="mx-auto text-zinc-500" />
-          <h2 className="mt-4 text-base font-bold">Start with a small squad</h2>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">Create a squad or join a group using an invite code. Squads support up to four active members.</p>
-          <Link href="/dashboard" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-lime px-5 py-3 text-xs font-bold text-ink">
-            Set up your squad <ArrowUpRight size={14} />
+  let squadContent: ReactNode = null;
+  if (membership) {
+    const [{ data: squad }, { data: memberRows }] = await Promise.all([
+      db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
+      db.from("squad_members")
+        .select("user_id,habit_title,role")
+        .eq("squad_id", membership.squad_id)
+        .eq("status", "active"),
+    ]);
+
+    if (squad) {
+      const members = (memberRows ?? []) as Member[];
+      const memberIds = members.map((member) => member.user_id);
+      const [peerResult, proofResult] = await Promise.all([
+        db.from("squad_peer_profiles")
+          .select("user_id,username,display_name,avatar_url,rank_tier")
+          .in("user_id", memberIds),
+        db.from("daily_proofs")
+          .select("user_id")
+          .eq("squad_id", squad.id)
+          .eq("proof_date", new Date().toISOString().slice(0, 10)),
+      ]);
+      const profileMap = new Map(((peerResult.data ?? []) as Peer[]).map((peer) => [peer.user_id, peer]));
+      const verified = new Set((proofResult.data ?? []).map((proof) => proof.user_id));
+      const canManageDiscovery = membership.role === "owner";
+
+      squadContent = (
+        <>
+          <header className="mt-7">
+            <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR PEOPLE</p>
+            <h1 className="mt-2 text-3xl font-black">{squad.name}</h1>
+            <p className="mt-2 text-sm text-zinc-500">{members.length} of 4 members · {squad.duration_days}-day squad</p>
+          </header>
+
+          <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold tracking-wider text-amber">SHARED STREAK</p>
+                <p className="mt-1 text-3xl font-black">{squad.squad_streak} days</p>
+              </div>
+              <div className="text-right">
+                <Flame className="ml-auto text-amber" size={20} />
+                <p className="mt-1 font-mono text-xl font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x</p>
+              </div>
+            </div>
+            <div className="mt-5 space-y-3">
+              {members.map((member) => {
+                const profile = profileMap.get(member.user_id);
+                const checkedIn = verified.has(member.user_id);
+                return (
+                  <div key={member.user_id} className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3">
+                    <UserAvatar
+                      name={profile?.display_name || profile?.username}
+                      username={profile?.username}
+                      avatarUrl={profile?.avatar_url}
+                      size={36}
+                      currentUser={member.user_id === user.id}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold">
+                        {(profile?.display_name || profile?.username || "Squad member") + (member.user_id === user.id ? " · You" : "")}
+                      </p>
+                      <p className="mt-1 truncate text-[10px] text-zinc-500">{member.habit_title}</p>
+                    </div>
+                    <div className="text-right">
+                      <span className={checkedIn ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>
+                        {checkedIn ? "CHECKED IN" : "PENDING"}
+                      </span>
+                      {!checkedIn && member.user_id !== user.id && <NudgeButton recipientId={member.user_id} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="mt-4 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+            <div className="flex items-center gap-2 text-lime">
+              <Users size={16} />
+              <p className="text-[10px] font-bold tracking-[.17em]">SQUAD COMMAND</p>
+            </div>
+            <p className="mt-2 text-center font-mono text-3xl font-black tracking-[.28em] text-lime">{squad.invite_code}</p>
+            <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            {canManageDiscovery && (
+              <SquadDiscoveryControls
+                squadId={squad.id}
+                initiallyPublic={Boolean(squad.is_public)}
+                initialCategory={squad.category || "Builders"}
+              />
+            )}
+          </section>
+          <Link href="/dashboard" className="mt-4 flex items-center justify-between rounded-xl border border-zinc-800 px-4 py-3 text-xs font-semibold text-zinc-300">
+            Open squad feed <ArrowUpRight size={15} />
           </Link>
-        </div>
-      </div>
-    );
+        </>
+      );
+    }
   }
 
-  const [{ data: squad }, { data: members }] = await Promise.all([
-    db.from("squads").select("*").eq("id", membership.squad_id).single(),
-    db.from("squad_members").select("user_id,habit_title,role").eq("squad_id", membership.squad_id).eq("status", "active"),
-  ]);
-
-  if (!squad) redirect("/dashboard");
-
-  const memberIds = (members ?? []).map((member) => member.user_id);
-  const [peers, proofs] = await Promise.all([
-    db.from("squad_peer_profiles").select("user_id,username,display_name,avatar_url,rank_tier").in("user_id", memberIds),
-    db.from("daily_proofs").select("user_id").eq("squad_id", squad.id).eq("proof_date", new Date().toISOString().slice(0, 10)),
-  ]);
-  const profileMap = new Map((peers.data ?? []).map((profile) => [profile.user_id, profile]));
-  const verified = new Set((proofs.data ?? []).map((proof) => proof.user_id));
+  const openSquads = (openRows ?? []) as OpenSquadEntry[];
 
   return (
     <div className="w-full">
-      <header>
-        <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR PEOPLE</p>
-        <h1 className="mt-2 text-3xl font-black">{squad.name}</h1>
-        <p className="mt-2 text-sm text-zinc-500">{(members ?? []).length} of 4 members · {squad.duration_days}-day squad</p>
-      </header>
-      <section className="mt-6 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-bold tracking-wider text-amber">SHARED STREAK</p>
-            <p className="mt-1 text-3xl font-black">{squad.squad_streak} days</p>
+      {!membership && (
+        <>
+          <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR PEOPLE</p>
+          <h1 className="mt-2 text-3xl font-black">My squads</h1>
+          <div className="mt-6 rounded-2xl border border-white/[0.08] bg-[#111114] p-6 text-center">
+            <Users size={26} className="mx-auto text-zinc-500" />
+            <h2 className="mt-4 text-base font-bold">Start with a small squad</h2>
+            <p className="mt-2 text-xs leading-5 text-zinc-500">Create a squad, accept a friend&apos;s challenge, or join an open team. Squads support up to four active members.</p>
+            <Link href="/dashboard" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-lime px-5 py-3 text-xs font-bold text-ink">
+              Set up your squad <ArrowUpRight size={14} />
+            </Link>
           </div>
-          <p className="font-mono text-xl font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x</p>
-        </div>
-        <div className="mt-5 space-y-3">
-          {(members ?? []).map((member) => {
-            const profile = profileMap.get(member.user_id);
-            return (
-              <div key={member.user_id} className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3">
-                <UserAvatar name={profile?.display_name || profile?.username} username={profile?.username} avatarUrl={profile?.avatar_url} size={36} currentUser={member.user_id === user.id} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{(profile?.display_name || profile?.username || "Squad member") + (member.user_id === user.id ? " · You" : "")}</p>
-                  <p className="mt-1 truncate text-[10px] text-zinc-500">{member.habit_title}</p>
-                </div>
-                <span className={verified.has(member.user_id) ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>
-                  {verified.has(member.user_id) ? "VERIFIED" : "PENDING"}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-      <section className="mt-4 rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
-        <p className="text-[10px] font-bold tracking-[.17em] text-zinc-500">INVITE CODE</p>
-        <p className="mt-2 text-center font-mono text-3xl font-black tracking-[.28em] text-lime">{squad.invite_code}</p>
-        <InviteButtons code={squad.invite_code} squadName={squad.name} />
-      </section>
-      <Link href="/dashboard" className="mt-4 flex items-center justify-between rounded-xl border border-zinc-800 px-4 py-3 text-xs font-semibold text-zinc-300">
-        Open squad feed <ArrowUpRight size={15} />
-      </Link>
+        </>
+      )}
+      {squadContent}
+      {openError ? (
+        <section className="mt-7 rounded-2xl border border-zinc-800 p-5">
+          <p className="text-sm font-semibold">Open Squads are temporarily unavailable</p>
+          <p className="mt-1 text-xs text-zinc-500">Your current squad and invite links are unaffected.</p>
+        </section>
+      ) : (
+        <OpenSquadsLobby squads={openSquads} canJoin={!membership} />
+      )}
     </div>
   );
 }

@@ -118,20 +118,23 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
 
   useEffect(() => {
     if (dirty) return;
-    setForm({
-      ...initialPreferences,
-      username: profile.username || initialUsername,
-      avatar_url: profile.avatarUrl,
-      primary_habit: profile.primaryHabit,
-      bio: profile.bio,
-      display_name: profile.displayName || profile.username,
-      profile_visibility: profile.isPublic,
-      auto_blur_squad_proofs: profile.blurProofs,
-      daily_deadline_hour: profile.deadlineHour,
-      avatar_accent: profile.avatarAccent,
-      show_deadline_countdown: profile.showDeadlineCountdown,
-      reminders_enabled: profile.remindersEnabled,
-    });
+    const timer = window.setTimeout(() => {
+      setForm({
+        ...initialPreferences,
+        username: profile.username || initialUsername,
+        avatar_url: profile.avatarUrl,
+        primary_habit: profile.primaryHabit,
+        bio: profile.bio,
+        display_name: profile.displayName || profile.username,
+        profile_visibility: profile.isPublic,
+        auto_blur_squad_proofs: profile.blurProofs,
+        daily_deadline_hour: profile.deadlineHour,
+        avatar_accent: profile.avatarAccent,
+        show_deadline_countdown: profile.showDeadlineCountdown,
+        reminders_enabled: profile.remindersEnabled,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [dirty, initialPreferences, initialUsername, profile]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {

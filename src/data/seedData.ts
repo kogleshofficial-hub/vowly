@@ -3,6 +3,7 @@ import type { DemoSquad, VowlyPreferences } from "@/types/vowly";
 export const DEFAULT_PREFERENCES: VowlyPreferences = {
   display_name: "",
   bio: "",
+  primary_habit: "",
   avatar_accent: "#A3E635",
   profile_visibility: false,
   auto_blur_squad_proofs: true,

@@ -1,211 +1,322 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Flame, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Archive, Clock3, Compass, Loader2, Search, Sparkles } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 
-type FeedTab = "latest" | "streaks" | "fiveam";
+type FeedTab = "live" | "archive";
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+const ARCHIVE_PAGE_SIZE = 20;
 
-const samplePosts: ProofFeedItem[] = [
-  {
-    id: "community-example-cold-shower",
-    squad_id: "",
-    user_id: "",
-    username: "community",
-    display_name: "VOWLY Community",
-    avatar_url: null,
-    rank_tier: "Example",
-    current_streak: 0,
-    habit_title: "5:00 AM Cold Shower & Deep Work",
-    xp_earned: 0,
-    proof_date: "",
-    created_at: "2026-12-03T00:00:00.000Z",
-    captured_at: null,
-    capture_quality_passed: false,
-    is_public: true,
-    caption: "Example routine · not a real member post.",
-    respect_count: 0,
-    fire_count: 0,
-    lightning_count: 0,
-    reacted_respect: false,
-    reacted_fire: false,
-    reacted_lightning: false,
-    comment_count: 0,
-    recent_comments: [],
-    vouch_count: 0,
-    peer_witnessed: false,
-    sample: true,
-    sampleLabel: "EXAMPLE CHECK-IN",
-    sampleVisual: "morning",
-  },
-  {
-    id: "community-example-add-maths",
-    squad_id: "",
-    user_id: "",
-    username: "community",
-    display_name: "VOWLY Community",
-    avatar_url: null,
-    rank_tier: "Example",
-    current_streak: 0,
-    habit_title: "Solve 10 Add Maths Questions",
-    xp_earned: 0,
-    proof_date: "",
-    created_at: "2026-12-03T00:00:00.000Z",
-    captured_at: null,
-    capture_quality_passed: false,
-    is_public: true,
-    caption: "Example study session · not a real member post.",
-    respect_count: 0,
-    fire_count: 0,
-    lightning_count: 0,
-    reacted_respect: false,
-    reacted_fire: false,
-    reacted_lightning: false,
-    comment_count: 0,
-    recent_comments: [],
-    vouch_count: 0,
-    peer_witnessed: false,
-    sample: true,
-    sampleLabel: "EXAMPLE CHECK-IN",
-    sampleVisual: "study",
-  },
-  {
-    id: "community-example-morning-run",
-    squad_id: "",
-    user_id: "",
-    username: "community",
-    display_name: "VOWLY Community",
-    avatar_url: null,
-    rank_tier: "Example",
-    current_streak: 0,
-    habit_title: "5km Morning Run",
-    xp_earned: 0,
-    proof_date: "",
-    created_at: "2026-12-03T00:00:00.000Z",
-    captured_at: null,
-    capture_quality_passed: false,
-    is_public: true,
-    caption: "Example movement goal · not a real member post.",
-    respect_count: 0,
-    fire_count: 0,
-    lightning_count: 0,
-    reacted_respect: false,
-    reacted_fire: false,
-    reacted_lightning: false,
-    comment_count: 0,
-    recent_comments: [],
-    vouch_count: 0,
-    peer_witnessed: false,
-    sample: true,
-    sampleLabel: "EXAMPLE CHECK-IN",
-    sampleVisual: "run",
-  },
-  {
-    id: "community-example-reading",
-    squad_id: "",
-    user_id: "",
-    username: "community",
-    display_name: "VOWLY Community",
-    avatar_url: null,
-    rank_tier: "Example",
-    current_streak: 0,
-    habit_title: "Read 20 Pages Before Bed",
-    xp_earned: 0,
-    proof_date: "",
-    created_at: "2026-12-03T00:00:00.000Z",
-    captured_at: null,
-    capture_quality_passed: false,
-    is_public: true,
-    caption: "Example evening habit · not a real member post.",
-    respect_count: 0,
-    fire_count: 0,
-    lightning_count: 0,
-    reacted_respect: false,
-    reacted_fire: false,
-    reacted_lightning: false,
-    comment_count: 0,
-    recent_comments: [],
-    vouch_count: 0,
-    peer_witnessed: false,
-    sample: true,
-    sampleLabel: "EXAMPLE CHECK-IN",
-    sampleVisual: "reading",
-  },
-];
+function formatClock(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return [hours, minutes, remainder].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+async function attachSignedImages(rows: ProofFeedItem[]) {
+  const db = createClient();
+  return Promise.all(rows.map(async (entry) => {
+    if (!entry.image_path) return { ...entry, imageUrl: null, locked: false };
+    const { data } = await db.storage.from("proof-images").createSignedUrl(entry.image_path, 900);
+    return { ...entry, imageUrl: data?.signedUrl ?? null, locked: false };
+  }));
+}
 
 export function ExploreFeed({
   entries,
+  archiveEntries: initialArchiveEntries,
   currentUserId,
-  error,
+  serverNow,
+  liveError,
+  archiveError,
 }: {
   entries: ProofFeedItem[];
+  archiveEntries: ProofFeedItem[];
   currentUserId: string;
-  error?: string;
+  serverNow: number;
+  liveError?: string;
+  archiveError?: string;
 }) {
-  const [tab, setTab] = useState<FeedTab>("latest");
-  const visible = useMemo(() => {
-    const seeded = entries.length < 5 ? [...entries, ...samplePosts] : [...entries];
-    const filtered = tab === "fiveam"
-      ? seeded.filter((entry) => /5\s?(?:am|:00)|05:00|five.?a\.?m/i.test(entry.habit_title))
-      : [...seeded];
+  const [tab, setTab] = useState<FeedTab>("live");
+  const [liveEntries, setLiveEntries] = useState(entries);
+  const [archiveEntries, setArchiveEntries] = useState(initialArchiveEntries);
+  const [archiveSearch, setArchiveSearch] = useState("");
+  const [activeArchiveSearch, setActiveArchiveSearch] = useState("");
+  const [archiveOffset, setArchiveOffset] = useState(initialArchiveEntries.length);
+  const [archiveHasMore, setArchiveHasMore] = useState(initialArchiveEntries.length === ARCHIVE_PAGE_SIZE);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState("");
+  const [liveMessage, setLiveMessage] = useState(liveError ?? "");
+  const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState(0);
 
-    if (tab === "streaks") {
-      filtered.sort((a, b) => b.current_streak - a.current_streak || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    } else if (tab === "latest") {
-      filtered.sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const current = Date.now();
+      setNow(current);
+      setMounted(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [mounted]);
+
+  const refreshLive = useCallback(async (active: () => boolean = () => true) => {
+    const db = createClient();
+    const cutoff = new Date(Date.now() - WINDOW_MS).toISOString();
+    const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
+      p_since: cutoff,
+      p_before: null,
+      p_search: null,
+      p_limit: 40,
+      p_offset: 0,
+    });
+
+    if (error) {
+      if (active()) setLiveMessage("The public feed could not refresh. Existing verified posts remain visible.");
+      return;
     }
 
-    return filtered;
-  }, [entries, tab]);
+    const signed = await attachSignedImages((data ?? []) as ProofFeedItem[]);
+    if (active()) {
+      setLiveEntries(signed);
+      setLiveMessage("");
+    }
+  }, []);
 
-  const tabs: { id: FeedTab; label: string }[] = [
-    { id: "latest", label: "Latest Check-Ins" },
-    { id: "streaks", label: "Top Streaks" },
-    { id: "fiveam", label: "5AM Club" },
-  ];
+  useEffect(() => {
+    if (!mounted) return;
+    let active = true;
+    const db = createClient();
+    const isActive = () => active;
+
+    const channel = db
+      .channel("vowly-public-explore-" + currentUserId)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "daily_proofs",
+          filter: "is_public=eq.true",
+        },
+        () => {
+          void refreshLive(isActive);
+        },
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" && active) {
+          setLiveMessage("Live updates are reconnecting. The feed will keep checking for new public vows.");
+        }
+      });
+
+    void refreshLive(isActive);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshLive(isActive);
+    }, 45000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void refreshLive(isActive);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void db.removeChannel(channel);
+    };
+  }, [currentUserId, mounted, refreshLive]);
+
+  const visibleLive = useMemo(() => {
+    const currentTime = mounted ? now : serverNow;
+    return liveEntries
+      .filter((entry) => new Date(entry.created_at).getTime() >= currentTime - WINDOW_MS)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [liveEntries, mounted, now, serverNow]);
+
+  const nextExpiry = visibleLive.reduce((earliest, entry) => {
+    const expiry = new Date(entry.created_at).getTime() + WINDOW_MS;
+    return Math.min(earliest, expiry);
+  }, Number.POSITIVE_INFINITY);
+  const countdown = mounted
+    ? formatClock(Number.isFinite(nextExpiry) ? nextExpiry - now : Math.max(0, serverNow + WINDOW_MS - now))
+    : "--:--:--";
+
+  async function runArchiveSearch(event?: FormEvent<HTMLFormElement>, offset = 0) {
+    event?.preventDefault();
+    if (archiveBusy) return;
+    setArchiveBusy(true);
+    setArchiveMessage("");
+
+    try {
+      const db = createClient();
+      const cutoff = new Date(Date.now() - WINDOW_MS).toISOString();
+      const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
+        p_since: null,
+        p_before: cutoff,
+        p_search: archiveSearch.trim() || null,
+        p_limit: ARCHIVE_PAGE_SIZE,
+        p_offset: offset,
+      });
+      if (error) throw error;
+
+      const signed = await attachSignedImages((data ?? []) as ProofFeedItem[]);
+      setArchiveEntries((current) => offset === 0 ? signed : [...current, ...signed]);
+      setArchiveOffset(offset + signed.length);
+      setArchiveHasMore(signed.length === ARCHIVE_PAGE_SIZE);
+      setActiveArchiveSearch(archiveSearch.trim());
+    } catch {
+      setArchiveMessage("Past public vows could not be loaded. Check your connection and try again.");
+    } finally {
+      setArchiveBusy(false);
+    }
+  }
 
   return (
     <section className="mt-6">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-black tracking-[.2em] text-lime">OPEN COMMUNITY</p>
-          <h2 className="mt-1 text-xl font-black tracking-tight">Explore Public</h2>
+          <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">PUBLIC DISCOVERY</p>
+          <h2 className="mt-1 text-xl font-bold tracking-tight">Explore Public</h2>
+          <p className="mt-1 text-xs text-zinc-500">Every post comes from an authenticated VOWLY member who chose to share it.</p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[9px] font-semibold text-zinc-500"><Flame size={11} className="text-amber" /> {entries.length} real posts</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#15803D]/15 bg-[#DCFCE7] px-3 py-1.5 text-[10px] font-semibold text-[#15803D]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+          REAL MEMBER PROOF
+        </span>
       </div>
 
-      <div className="mt-4 flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#111114] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            aria-pressed={tab === item.id}
-            className={"shrink-0 rounded-xl px-3 py-2.5 text-[10px] font-bold transition " + (tab === item.id ? "bg-lime text-black shadow-[0_5px_20px_rgba(163,230,53,.13)]" : "text-zinc-500 hover:text-white")}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-[#111315]/[0.08] bg-[#F3F2EE] p-1">
+        <button
+          type="button"
+          onClick={() => setTab("live")}
+          aria-pressed={tab === "live"}
+          className={"min-h-11 rounded-lg px-3 text-xs font-semibold transition " + (tab === "live" ? "bg-white text-[#111315] shadow-sm" : "text-[#525866] hover:text-[#111315]")}
+        >
+          <Compass size={14} className="mr-1.5 inline" /> Live 24h Feed
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("archive")}
+          aria-pressed={tab === "archive"}
+          className={"min-h-11 rounded-lg px-3 text-xs font-semibold transition " + (tab === "archive" ? "bg-white text-[#111315] shadow-sm" : "text-[#525866] hover:text-[#111315]")}
+        >
+          <Archive size={14} className="mr-1.5 inline" /> Search & Past Archive
+        </button>
       </div>
 
-      {error && <p role="alert" className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5 text-[11px] text-amber-200">{error} Example community cards are shown below.</p>}
+      {tab === "live" ? (
+        <div className="mt-5">
+          <div className="surface-card rounded-2xl p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold tracking-[.16em] text-[#D95D39]">ROLLING DISCOVERY WINDOW</p>
+                <h3 className="mt-1 text-base font-bold">Today&apos;s Live Vows</h3>
+                <p className="mt-1 text-[11px] text-zinc-500">Only real public check-ins from the last 24 hours.</p>
+              </div>
+              <div className="rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.06] px-3 py-2 text-right">
+                <p className="text-[9px] font-bold tracking-[.1em] text-[#A84123]">RESETS IN</p>
+                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#D95D39]">{countdown}</p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center gap-2 border-t border-[#111315]/[0.08] pt-3 text-[10px] text-zinc-500">
+              <Clock3 size={13} />
+              <span>Refreshes continuously. Posts leave this feed 24 hours after creation.</span>
+            </div>
+          </div>
 
-      {visible.length === 0 ? (
-        <div className="surface-card mt-5 rounded-2xl p-6 text-center">
-          <Sparkles size={24} className="mx-auto text-lime" />
-          <p className="mt-3 text-sm font-bold">The 5AM circle is waiting for its first post</p>
-          <p className="mt-1 text-xs text-zinc-500">Share a public morning check-in to join the feed.</p>
+          {liveMessage && <p role="status" className="mt-4 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.05] px-3 py-2.5 text-xs text-[#A84123]">{liveMessage}</p>}
+
+          {visibleLive.length === 0 ? (
+            liveMessage ? (
+              <div className="surface-card mt-5 rounded-2xl px-5 py-10 text-center">
+                <Compass size={25} className="mx-auto text-[#D95D39]" />
+                <h3 className="mt-3 text-base font-bold">Live vows are temporarily unavailable.</h3>
+                <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-zinc-500">The feed has not returned a complete result, so VOWLY will not label it empty. Try refreshing the public feed.</p>
+                <button type="button" onClick={() => void refreshLive()} className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">Try Again</button>
+              </div>
+            ) : (
+              <div className="surface-card mt-5 rounded-2xl px-5 py-10 text-center">
+                <Sparkles size={25} className="mx-auto text-[#D95D39]" />
+                <h3 className="mt-3 text-base font-bold">No public vows posted in the last 24 hours yet.</h3>
+                <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-zinc-500">Be the first to seal today&apos;s vow. Your post will appear here only when you choose to share it publicly.</p>
+                <Link href="/verify" className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">Check In Now</Link>
+              </div>
+            )
+          ) : (
+            <div className="mt-5 space-y-5">
+              {visibleLive.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="mt-5 space-y-6">
-          {visible.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
-        </div>
-      )}
+        <div className="mt-5">
+          <form onSubmit={(event) => void runArchiveSearch(event, 0)} className="surface-card rounded-2xl p-4 sm:p-5">
+            <label htmlFor="archive-search" className="block text-xs font-semibold text-[#525866]">Search by habit, @username, or keyword</label>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <div className="flex min-h-12 flex-1 items-center gap-2 rounded-xl border border-[#111315]/[0.08] bg-[#F3F2EE] px-3">
+                <Search size={16} className="shrink-0 text-[#868C98]" />
+                <input
+                  id="archive-search"
+                  value={archiveSearch}
+                  onChange={(event) => setArchiveSearch(event.target.value)}
+                  placeholder="Try @username or morning run"
+                  maxLength={80}
+                  className="w-full bg-transparent text-sm text-[#111315] outline-none placeholder:text-[#868C98]"
+                />
+              </div>
+              <button type="submit" disabled={archiveBusy} className="btn-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-xs font-bold disabled:opacity-60">
+                {archiveBusy ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+                Search archive
+              </button>
+            </div>
+            <p className="mt-3 text-[10px] leading-5 text-zinc-500">Older than 24 hours. Search covers public habit names, captions and member usernames.</p>
+          </form>
 
-      {entries.length < 5 && (
-        <p className="mt-5 text-center text-[9px] leading-5 text-zinc-600">
-          Example cards are inspiration prompts. They are not member uploads and do not represent verified activity.
-        </p>
+          {archiveMessage && <p role="alert" className="mt-4 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.05] px-3 py-2.5 text-xs text-[#A84123]">{archiveMessage}</p>}
+          {archiveError && !activeArchiveSearch && <p role="status" className="mt-4 text-xs text-zinc-500">{archiveError}</p>}
+
+          <div className="mt-5 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold tracking-[.16em] text-zinc-500">PAST STREAKS</p>
+              <h3 className="mt-1 text-base font-bold">{activeArchiveSearch ? "Search results" : "Archive & Past Streaks"}</h3>
+            </div>
+            <span className="text-[10px] tabular-nums text-zinc-500">{archiveEntries.length} shown</span>
+          </div>
+
+          {archiveEntries.length === 0 ? (
+            <div className="surface-card mt-4 rounded-2xl p-7 text-center">
+              <Archive size={23} className="mx-auto text-zinc-400" />
+              <p className="mt-3 text-sm font-bold">{activeArchiveSearch ? "No public vows matched that search." : "No past public vows are in the archive yet."}</p>
+              <p className="mt-1 text-xs text-zinc-500">Only posts their creators made public can appear here.</p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-5">
+              {archiveEntries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
+            </div>
+          )}
+
+          {archiveHasMore && (
+            <button
+              type="button"
+              onClick={() => void runArchiveSearch(undefined, archiveOffset)}
+              disabled={archiveBusy}
+              className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#111315]/[0.10] bg-white text-xs font-semibold text-[#525866] transition hover:border-[#D95D39]/40 hover:text-[#D95D39] disabled:opacity-50"
+            >
+              {archiveBusy && <Loader2 size={14} className="animate-spin" />}
+              Load more past vows
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

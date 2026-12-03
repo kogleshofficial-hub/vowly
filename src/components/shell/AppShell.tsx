@@ -43,20 +43,27 @@ interface TopUser {
   xp: number;
 }
 
+interface ConsistencyDay {
+  date: string;
+  checkedIn: boolean;
+}
+
 interface AppShellProps {
   children: ReactNode;
   user: UserSummary;
   preferences: VowlyPreferences;
   squad: VowlySquad | null;
   topUsers: TopUser[];
+  consistencyDays: ConsistencyDay[];
+  followThroughRate: number;
 }
 
 const navItems = [
   { href: "/dashboard", label: "Home Feed", icon: Home },
-  { href: "/explore", label: "Explore Public", icon: Compass },
+  { href: "/explore", label: "Explore (24h Live)", icon: Compass },
   { href: "/squads", label: "My Squads", icon: Users },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/profile", label: "Profile", icon: UserRound },
+  { href: "/profile", label: "Profile & Heatmap", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -143,8 +150,8 @@ function CountdownCard({
     : !mounted
       ? "#52525B"
       : remaining < 2 * 60 * 60 * 1000
-        ? "#EF4444"
-        : "#F59E0B";
+        ? "#C94A32"
+        : "#D95D39";
   const progress = Math.min(1, remaining / (24 * 60 * 60 * 1000));
   const circumference = 2 * Math.PI * 27;
 
@@ -161,7 +168,7 @@ function CountdownCard({
       <div className="mt-4 flex items-center gap-4">
         <div className="relative h-[72px] w-[72px] shrink-0">
           <svg viewBox="0 0 64 64" className="h-full w-full -rotate-90">
-            <circle cx="32" cy="32" r="27" stroke="#27272A" strokeWidth="4" fill="none" />
+            <circle cx="32" cy="32" r="27" stroke="#E8E6E0" strokeWidth="4" fill="none" />
             <circle
               cx="32"
               cy="32"
@@ -202,12 +209,20 @@ function CountdownCard({
 function RightContextPanel({
   squad,
   topUsers,
+  consistencyDays,
+  followThroughRate,
 }: {
   squad: VowlySquad | null;
   topUsers: TopUser[];
+  consistencyDays: ConsistencyDay[];
+  followThroughRate: number;
 }) {
   const { userId, profile } = useVowlyStore();
   const [copied, setCopied] = useState(false);
+  const activeToday = squad?.members.filter((member) => member.verifiedToday).length ?? 0;
+  const squadSize = squad?.members.length ?? 0;
+  const momentum = squadSize > 0 ? activeToday / squadSize : 0;
+  const momentumCircumference = 2 * Math.PI * 17;
 
   async function copyInvite() {
     if (!squad) return;
@@ -222,7 +237,29 @@ function RightContextPanel({
   }
 
   return (
-    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#09090B]/95 px-5 py-6 xl:flex">
+    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-white/[0.08] bg-[#FAF9F6]/95 px-5 py-6 xl:flex">
+      <section className="surface-card rounded-2xl p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-bold tracking-[.16em] text-zinc-500">CONSISTENCY</p>
+            <h3 className="mt-1 text-sm font-bold">Last 90 days</h3>
+          </div>
+          <div className="text-right">
+            <p className="font-mono text-2xl font-bold tabular-nums text-lime">{followThroughRate}%</p>
+            <p className="text-[9px] text-zinc-500">Follow-through</p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1" aria-label="90 day consistency heatmap">
+          {consistencyDays.map((day) => (
+            <span key={day.date} title={day.date} className={"aspect-square rounded-[3px] " + (day.checkedIn ? "bg-lime" : "bg-[#E9E7E1]")} />
+          ))}
+        </div>
+        <div className="mt-3 flex items-center justify-between text-[9px] text-zinc-500">
+          <span>90-day activity</span>
+          <span className="font-mono tabular-nums">{consistencyDays.filter((day) => day.checkedIn).length}/90 days</span>
+        </div>
+      </section>
+
       {profile.showDeadlineCountdown && (
         <CountdownCard
           deadlineHour={profile.deadlineHour}
@@ -247,6 +284,18 @@ function RightContextPanel({
           </div>
           <Users size={17} className="text-lime" />
         </div>
+        {squad && (
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#F3F2EE] p-3">
+            <svg viewBox="0 0 44 44" className="h-12 w-12 shrink-0 -rotate-90" role="img" aria-label={activeToday + " of " + squadSize + " squad members checked in today"}>
+              <circle cx="22" cy="22" r="17" fill="none" stroke="#E2E0DA" strokeWidth="4" />
+              <circle cx="22" cy="22" r="17" fill="none" stroke="#D95D39" strokeWidth="4" strokeLinecap="round" strokeDasharray={momentumCircumference} strokeDashoffset={momentumCircumference * (1 - momentum)} />
+            </svg>
+            <div>
+              <p className="text-xs font-bold">Squad momentum</p>
+              <p className="mt-1 text-[10px] text-zinc-500">{activeToday}/{squadSize} teammates checked in today</p>
+            </div>
+          </div>
+        )}
         {squad ? (
           <>
             <div className="mt-4 space-y-3">
@@ -334,7 +383,7 @@ function RightContextPanel({
           VOWLY · Prove Your Word
         </p>
         <p className="text-[10px] text-zinc-600">
-          Built by Koglesh R. Murugan
+          © 2026 VOWLY · Prove Your Word
         </p>
       </div>
     </aside>
@@ -346,6 +395,8 @@ export function AppShell({
   user,
   squad,
   topUsers,
+  consistencyDays,
+  followThroughRate,
 }: AppShellProps) {
   const pathname = usePathname();
   const {
@@ -364,8 +415,8 @@ export function AppShell({
   const activeLabel = navItems.find((item) => isActive(pathname, item.href))?.label ?? "Home Feed";
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-50">
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#09090B]/85 px-4 backdrop-blur-xl xl:hidden">
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#FAF9F6]/85 px-4 backdrop-blur-xl xl:hidden">
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
           <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
@@ -418,7 +469,7 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[260px] flex-col border-r border-white/[0.08] bg-[#09090B] px-5 py-6 xl:flex">
+      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col border-r border-white/[0.08] bg-[#FAF9F6] px-5 py-6 xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
@@ -429,7 +480,7 @@ export function AppShell({
           href="/verify"
           className="btn-primary mt-8 flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm transition"
         >
-          <Camera size={17} /> Snap Daily Proof
+          <Camera size={17} /> + Check In & Upload Proof
         </Link>
         <nav className="mt-7 flex flex-col gap-1">
           {navItems.map((item) => {
@@ -474,7 +525,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[260px] xl:pr-[340px]">
+      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[248px] xl:pr-[340px]">
         <div className="mx-auto min-h-screen w-full max-w-[620px] px-4 pb-28 pt-5 sm:px-6 xl:pb-10 xl:pt-7">
           <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 xl:flex">
             <div>
@@ -516,9 +567,11 @@ export function AppShell({
       <RightContextPanel
         squad={squad}
         topUsers={topUsers}
+        consistencyDays={consistencyDays}
+        followThroughRate={followThroughRate}
       />
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#09090B]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
         {mobileItems.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;

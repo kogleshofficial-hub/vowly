@@ -168,7 +168,7 @@ export default async function DashboardPage({
 
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name").eq("user_id", user.id).maybeSingle(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit").eq("user_id", user.id).maybeSingle(),
     db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
@@ -281,6 +281,18 @@ export default async function DashboardPage({
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
   const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
+  const weekTracker = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    day.setUTCDate(day.getUTCDate() - (6 - index));
+    const key = day.toISOString().slice(0, 10);
+    const label = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day).slice(0, 1);
+    return {
+      date: key,
+      label,
+      checkedIn: rawEntries.some((entry) => entry.user_id === user.id && entry.proof_date === key),
+    };
+  });
 
   return (
     <main className="relative space-y-5 pb-28">
@@ -300,6 +312,36 @@ export default async function DashboardPage({
       {latestNudge && squad?.id === latestNudge.squad_id && !mineToday && (
         <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
       )}
+
+      <section className="surface-card rounded-[24px] p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold tracking-[.16em] text-[#D95D39]">YOUR DAILY VOW</p>
+            <h2 className="mt-1 text-lg font-bold">{myMembership?.habit_title || preferences?.primary_habit || "Set your daily habit"}</h2>
+            <p className="mt-1 text-[11px] text-zinc-500">Small promises, kept one day at a time.</p>
+          </div>
+          <span className="rounded-full bg-[#DCFCE7] px-2.5 py-1.5 text-[9px] font-bold text-[#15803D]">
+            {mineToday ? "CHECKED IN" : "READY WHEN YOU ARE"}
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-7 gap-2">
+          {weekTracker.map((day) => (
+            <div key={day.date} className="text-center">
+              <span className="text-[9px] font-semibold text-zinc-500">{day.label}</span>
+              <span className={"mx-auto mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-mono font-bold " + (day.checkedIn ? "border-[#15803D] bg-[#DCFCE7] text-[#15803D]" : "border-[#111315]/[0.08] bg-[#F3F2EE] text-[#868C98]")}>
+                {day.checkedIn ? "✓" : "·"}
+              </span>
+            </div>
+          ))}
+        </div>
+        <Link href={squad ? (mineToday ? "#home-feed" : "/verify") : "/squads"} className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold">
+          <Camera size={16} /> {squad ? (mineToday ? "View Today's Check-In" : "Tap to Check In & Upload Proof") : "Create or Join a Squad"}
+        </Link>
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
+          <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />
+          Your streak stays yours even if a squadmate misses.
+        </p>
+      </section>
 
       <section className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_35%),#111114] p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3">

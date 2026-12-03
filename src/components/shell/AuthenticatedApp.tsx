@@ -77,9 +77,15 @@ export async function AuthenticatedApp({ children }: Props) {
   let preferenceRow: VowlyPreferences | null = null;
   let membershipRow: { squad_id: string; daily_deadline_hour: number | null } | null = null;
   let leaderboardRows: LeaderboardEntry[] = [];
+  let consistencyDays: { date: string; checkedIn: boolean }[] = [];
+  let followThroughRate = 0;
+  const historyStart = new Date();
+  historyStart.setUTCHours(0, 0, 0, 0);
+  historyStart.setUTCDate(historyStart.getUTCDate() - 89);
+  const historyStartKey = historyStart.toISOString().slice(0, 10);
 
   try {
-    const [profileResult, preferencesResult, membershipResult, leaderboardResult] =
+    const [profileResult, preferencesResult, membershipResult, leaderboardResult, historyResult] =
       await Promise.all([
         db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
@@ -91,12 +97,23 @@ export async function AuthenticatedApp({ children }: Props) {
           .limit(1)
           .maybeSingle(),
         db.rpc("get_global_leaderboard"),
+        db.from("daily_proofs").select("proof_date").eq("user_id", user.id).gte("proof_date", historyStartKey),
       ]);
 
     profileRow = profileResult.data as VowlyProfile | null;
     preferenceRow = preferencesResult.data as VowlyPreferences | null;
     membershipRow = membershipResult.data;
     leaderboardRows = (leaderboardResult.data ?? []) as LeaderboardEntry[];
+    const completedDates = new Set((historyResult.data ?? []).map((row) => row.proof_date));
+    consistencyDays = Array.from({ length: 90 }, (_, index) => {
+      const date = new Date(historyStart);
+      date.setUTCDate(historyStart.getUTCDate() + index);
+      const key = date.toISOString().slice(0, 10);
+      return { date: key, checkedIn: completedDates.has(key) };
+    });
+    followThroughRate = Math.round(
+      (consistencyDays.slice(-30).filter((day) => day.checkedIn).length / 30) * 100,
+    );
   } catch (error) {
     console.warn("VOWLY workspace data could not be loaded. Using the local account profile.", error);
   }
@@ -230,6 +247,8 @@ export async function AuthenticatedApp({ children }: Props) {
         preferences={preferences}
         squad={squad}
         topUsers={topUsers}
+        consistencyDays={consistencyDays}
+        followThroughRate={followThroughRate}
       >
         {children}
       </AppShell>

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame, SmartVerifyError } from "@/lib/smartVerify";
 import { ProofShareControls } from "@/components/proof-share-controls";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
-import { ArrowLeft, Camera, CheckCircle2, Compass, LockKeyhole, RefreshCw, SwitchCamera, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, Compass, FileText, LockKeyhole, RefreshCw, SwitchCamera, X } from "lucide-react";
 
 type HabitOption = {
   key: string;
@@ -74,12 +74,26 @@ export default function VerifyPage() {
   const [selectedHabitKey, setSelectedHabitKey] = useState("");
   const [postPublic, setPostPublic] = useState(false);
   const [caption, setCaption] = useState("");
+  const [mode, setMode] = useState<"camera" | "note">("camera");
+  const [noteBody, setNoteBody] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteMessage, setNoteMessage] = useState("");
+  const [currentStreak, setCurrentStreak] = useState(0);
+  const [localClock, setLocalClock] = useState("");
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setMounted(true));
-    return () => window.cancelAnimationFrame(frame);
+    const updateClock = () => setLocalClock(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    const frame = window.requestAnimationFrame(() => {
+      setMounted(true);
+      updateClock();
+    });
+    const timer = window.setInterval(updateClock, 60000);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -96,9 +110,10 @@ export default function VerifyPage() {
         return;
       }
 
-      const [preferencesResult, membershipsResult] = await Promise.all([
+      const [preferencesResult, membershipsResult, profileResult] = await Promise.all([
         db.from("profile_preferences").select("profile_visibility,primary_habit").eq("user_id", user.id).maybeSingle(),
         db.from("squad_members").select("squad_id,habit_title").eq("user_id", user.id).eq("status", "active").order("joined_at", { ascending: true }),
+        db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),
       ]);
 
       if (!active) return;
@@ -127,6 +142,7 @@ export default function VerifyPage() {
       setHabitOptions(options);
       setSelectedHabitKey(options[0]?.key ?? "");
       setPostPublic(Boolean(preferencesResult.data?.profile_visibility));
+      setCurrentStreak(profileResult.data?.current_streak ?? 0);
       if (options.length === 0) setError("Join an active squad before submitting a daily proof.");
       setLoadingSettings(false);
     }
@@ -138,6 +154,12 @@ export default function VerifyPage() {
   }, []);
 
   useEffect(() => {
+    if (mode !== "camera") {
+      stream.current?.getTracks().forEach((track) => track.stop());
+      stream.current = null;
+      return;
+    }
+
     let active = true;
 
     async function startCamera() {
@@ -173,7 +195,43 @@ export default function VerifyPage() {
       active = false;
       stream.current?.getTracks().forEach((track) => track.stop());
     };
-  }, [facing]);
+  }, [facing, mode]);
+
+  async function saveNote() {
+    if (noteBusy) return;
+    const selected = habitOptions.find((option) => option.key === selectedHabitKey);
+    const body = noteBody.trim();
+    if (!selected) {
+      setError("Choose one of your saved squad habits first.");
+      return;
+    }
+    if (body.length < 1) {
+      setError("Write a short note before saving.");
+      return;
+    }
+
+    setError("");
+    setNoteMessage("");
+    setNoteBusy(true);
+    try {
+      const db = createClient();
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) throw new Error("Please sign in again.");
+      const { error: saveError } = await db.from("daily_vow_notes").insert({
+        user_id: user.id,
+        squad_id: selected.squadId,
+        habit_title: selected.title,
+        body,
+      });
+      if (saveError) throw saveError;
+      setNoteBody("");
+      setNoteMessage("Saved privately. This note does not count as camera proof or change your streak.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Your private note could not be saved.");
+    } finally {
+      setNoteBusy(false);
+    }
+  }
 
   async function capture() {
     if (!video.current || busy) return;
@@ -276,6 +334,17 @@ export default function VerifyPage() {
       </div>
 
       {!result && (
+        <div className="mt-5 grid grid-cols-2 rounded-xl bg-[#F3F2EE] p-1">
+          <button type="button" aria-pressed={mode === "camera"} onClick={() => { setMode("camera"); setError(""); }} className={"flex min-h-11 items-center justify-center gap-2 rounded-lg text-[11px] font-semibold transition " + (mode === "camera" ? "bg-white text-[#111315] shadow-sm" : "text-[#525866]")}>
+            <Camera size={14} /> Photo Proof
+          </button>
+          <button type="button" aria-pressed={mode === "note"} onClick={() => { setMode("note"); setError(""); }} className={"flex min-h-11 items-center justify-center gap-2 rounded-lg text-[11px] font-semibold transition " + (mode === "note" ? "bg-white text-[#111315] shadow-sm" : "text-[#525866]")}>
+            <FileText size={14} /> Quick Text Note
+          </button>
+        </div>
+      )}
+
+      {!result && (
         <div className="mt-5 space-y-3">
           <label className="block rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
             <span className="block text-[10px] font-bold tracking-[.16em] text-zinc-500">YOUR DAILY HABIT</span>
@@ -291,44 +360,49 @@ export default function VerifyPage() {
             {selectedHabit && <span className="mt-2 block text-[10px] text-zinc-600">Your selected habit will be attached to this proof.</span>}
           </label>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold">Post to Explore Public Feed</p>
-                <p className="mt-1 text-[11px] leading-5 text-zinc-500">Share your verified proof card with the global VOWLY community.</p>
+          {mode === "camera" && (
+            <>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">Post to Explore Public (24h Live Feed)</p>
+                  <p className="mt-1 text-[11px] leading-5 text-zinc-500">Share your verified proof card with the global VOWLY community.</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={postPublic}
+                  onClick={() => setPostPublic((value) => !value)}
+                  disabled={busy || loadingSettings}
+                  className={"relative h-8 w-[58px] shrink-0 rounded-full border transition " + (postPublic ? "border-lime/50 bg-lime/20" : "border-white/15 bg-white/[0.05]")}
+                >
+                  <span className={"absolute top-[3px] flex h-6 w-6 items-center justify-center rounded-full transition-all " + (postPublic ? "left-[29px] bg-lime text-black" : "left-[3px] bg-zinc-500 text-white")}>{postPublic ? <CheckCircle2 size={14} /> : <LockKeyhole size={13} />}</span>
+                </button>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={postPublic}
-                onClick={() => setPostPublic((value) => !value)}
-                disabled={busy || loadingSettings}
-                className={"relative h-8 w-[58px] shrink-0 rounded-full border transition " + (postPublic ? "border-lime/50 bg-lime/20" : "border-white/15 bg-white/[0.05]")}
-              >
-                <span className={"absolute top-[3px] flex h-6 w-6 items-center justify-center rounded-full transition-all " + (postPublic ? "left-[29px] bg-lime text-black" : "left-[3px] bg-zinc-500 text-white")}>{postPublic ? <CheckCircle2 size={14} /> : <LockKeyhole size={13} />}</span>
-              </button>
+              <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
+                <span className="text-[9px] font-bold tracking-[.16em] text-zinc-500">PUBLIC FEED VISIBILITY</span>
+                <span className={"rounded-full px-2.5 py-1 text-[9px] font-black tracking-wider " + (postPublic ? "bg-lime/10 text-lime" : "bg-white/[0.06] text-zinc-400")}>{postPublic ? "ON" : "OFF"}</span>
+              </div>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
-              <span className="text-[9px] font-bold tracking-[.16em] text-zinc-500">PUBLIC FEED VISIBILITY</span>
-              <span className={"rounded-full px-2.5 py-1 text-[9px] font-black tracking-wider " + (postPublic ? "bg-lime/10 text-lime" : "bg-white/[0.06] text-zinc-400")}>{postPublic ? "ON" : "OFF"}</span>
-            </div>
-          </div>
-
-          <label className="block rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
-            <span className="block text-[10px] font-bold tracking-[.16em] text-zinc-500">CAPTION / NOTE <span className="font-normal tracking-normal text-zinc-600">OPTIONAL</span></span>
-            <input
-              value={caption}
-              onChange={(event) => setCaption(event.target.value.slice(0, 100))}
-              maxLength={100}
-              placeholder="Day 1 · 5AM wake up locked in"
-              className="mt-2 w-full bg-transparent text-sm text-white outline-none placeholder:text-zinc-600"
-            />
-            <span className="mt-2 block text-right text-[10px] tabular-nums text-zinc-600">{caption.length}/100</span>
-          </label>
+  
+            <label className="block rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
+              <span className="block text-[10px] font-bold tracking-[.16em] text-zinc-500">CAPTION / NOTE <span className="font-normal tracking-normal text-zinc-600">OPTIONAL</span></span>
+              <input
+                value={caption}
+                onChange={(event) => setCaption(event.target.value.slice(0, 100))}
+                maxLength={100}
+                placeholder="Day 1 · 5AM wake up locked in"
+                className="mt-2 w-full bg-transparent text-sm text-white outline-none placeholder:text-zinc-600"
+              />
+              <span className="mt-2 block text-right text-[10px] tabular-nums text-zinc-600">{caption.length}/100</span>
+            </label>
+            </>
+          )}
         </div>
       )}
 
-      <div className="relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] border border-white/[0.09] bg-zinc-950 shadow-card-float">
+      {mode === "camera" && (
+        <div className="relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] border border-white/[0.09] bg-zinc-950 shadow-card-float">
         {result ? (
           <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(163,230,53,.16),transparent_45%),#09090B] p-7 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full border border-lime/25 bg-lime/10 text-lime"><CheckCircle2 size={34} /></span>
@@ -344,10 +418,14 @@ export default function VerifyPage() {
         ) : (
           <>
             <video ref={video} autoPlay playsInline muted className="h-full w-full object-cover" />
+            <div className="pointer-events-none absolute left-5 top-5 z-20 rounded-xl border border-white/20 bg-black/45 px-3 py-2 text-white backdrop-blur-md">
+              <p className="max-w-[230px] truncate text-[10px] font-bold">{selectedHabit?.title || "YOUR DAILY VOW"}</p>
+              <p className="mt-1 font-mono text-[9px] tracking-[.12em] text-white/75">DAY {String(currentStreak + 1).padStart(2, "0")} · VOWLY SQUAD</p>
+            </div>
             <div aria-hidden="true" className="pointer-events-none absolute inset-4 z-10"><span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-2 border-t-2 border-lime/80" /><span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-2 border-t-2 border-lime/80" /><span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-2 border-l-2 border-lime/80" /><span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-2 border-r-2 border-lime/80" /></div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-12 text-[9px] font-bold tracking-[.15em] text-white/65">
-              <span>LIVE CAMERA</span>
-              <span>4:5 CAPTURE</span>
+              <span>{mounted ? localClock : "--:--"}</span>
+              <span>LIVE CAMERA · 4:5</span>
             </div>
             {scanning && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/65">
@@ -361,7 +439,33 @@ export default function VerifyPage() {
             )}
           </>
         )}
-      </div>
+        </div>
+      )}
+
+      {mode === "note" && !result && (
+        <section className="surface-card mt-5 rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center gap-2 text-[#D95D39]">
+            <FileText size={17} />
+            <p className="text-[10px] font-bold tracking-[.16em]">PRIVATE REFLECTION</p>
+          </div>
+          <h2 className="mt-2 text-lg font-bold">Write down what showed up today.</h2>
+          <p className="mt-1 text-xs leading-5 text-zinc-500">This is a private note attached to your selected habit. It is not a camera-verified check-in, does not earn XP, and never appears in Explore.</p>
+          <textarea
+            value={noteBody}
+            onChange={(event) => setNoteBody(event.target.value.slice(0, 1000))}
+            maxLength={1000}
+            rows={6}
+            placeholder="What did you work on? What did you learn? What would you like to remember?"
+            className="mt-4 w-full resize-y rounded-xl border border-[#111315]/[0.08] bg-[#F3F2EE] p-3.5 text-sm text-[#111315] outline-none focus:border-[#D95D39]/50"
+          />
+          <div className="mt-1 text-right text-[10px] tabular-nums text-zinc-500">{noteBody.length}/1000</div>
+          {noteMessage && <p role="status" className="mt-3 rounded-xl border border-[#15803D]/20 bg-[#DCFCE7] px-3 py-2.5 text-xs leading-5 text-[#166534]">{noteMessage}</p>}
+          <button type="button" onClick={() => void saveNote()} disabled={noteBusy || loadingSettings || !noteBody.trim()} className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-55">
+            {noteBusy && <RefreshCw size={15} className="animate-spin" />}
+            {noteBusy ? "Saving note..." : "Save Private Note"}
+          </button>
+        </section>
+      )}
 
       {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.05] p-3 text-xs text-red-300">{error}</p>}
 
@@ -378,14 +482,14 @@ export default function VerifyPage() {
             <Link href="/explore" className="flex items-center justify-center gap-2 rounded-xl bg-lime py-3 text-xs font-extrabold text-black"><Compass size={14} /> Explore Public</Link>
           </div>
         </div>
-      ) : (
+      ) : mode === "camera" ? (
         <div className="mt-4 flex gap-3">
           <button type="button" onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-300" aria-label="Switch camera"><SwitchCamera size={20} /></button>
           <button type="button" disabled={busy || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-sm disabled:opacity-50">
-            <Camera size={18} />{busy ? "Verifying vow..." : "Verify Vow"}
+            <Camera size={18} />{busy ? "Verifying vow..." : "Seal Today's Vow"}
           </button>
         </div>
-      )}
+      ) : null}
 
       <p className="mt-4 flex items-start gap-2 text-[10px] leading-5 text-zinc-600"><LockKeyhole size={13} className="mt-0.5 shrink-0" />Your original photo stays private to your squad unless you turn public sharing on. A separate low-resolution blurred preview is used for locked squad stories. Camera checks confirm image quality and file integrity, not that the habit itself happened.</p>
       {loadingSettings && <p className="mt-3 text-center text-[10px] text-zinc-600">Loading your saved habit and privacy preference...</p>}

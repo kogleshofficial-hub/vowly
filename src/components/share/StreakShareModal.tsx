@@ -67,9 +67,7 @@ function drawStoryCard(
   context.fillRect(250, 76, 9, 38);
   context.fillStyle = "#a3e635";
   context.font = "800 25px Arial, Helvetica, sans-serif";
-  context.letterSpacing = "6px";
   context.fillText("DAILY PROOF", 82, 208);
-  context.letterSpacing = "0px";
 
   context.fillStyle = "#d9f99d";
   context.font = "900 68px Arial, Helvetica, sans-serif";
@@ -154,10 +152,10 @@ export function StreakShareModal(props: Props) {
         const blob = await response.blob();
         objectUrl = URL.createObjectURL(blob);
         const image = new Image();
-        image.src = objectUrl;
         await new Promise<void>((resolve, reject) => {
           image.onload = () => resolve();
           image.onerror = () => reject(new Error("The proof photo could not be decoded."));
+          image.src = objectUrl;
         });
         if (!cancelled && canvasRef.current) drawStoryCard(canvasRef.current, image, props);
       } catch (cause) {
@@ -186,7 +184,7 @@ export function StreakShareModal(props: Props) {
       anchor.href = url;
       anchor.download = `vowly-streak-${new Date().toISOString().slice(0, 10)}.png`;
       anchor.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, "image/png");
   }
 

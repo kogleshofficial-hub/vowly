@@ -54,23 +54,22 @@ begin
   from public.daily_proofs
   where user_id = new.user_id and id <> new.id and proof_date < new.proof_date;
 
-  select
-    case when prior_day = new.proof_date - 1 then p.current_streak + 1
-      when prior_day = new.proof_date - 2 and p.grace_shields > 0
-        and p.last_shield_used_date is distinct from (new.proof_date - 1) then p.current_streak + 1
-      else 1 end,
-    case when prior_day = new.proof_date - 2 and p.grace_shields > 0
-        and p.last_shield_used_date is distinct from (new.proof_date - 1) then p.grace_shields - 1
-      else p.grace_shields end,
-    case when p.last_shield_progress_date is distinct from new.proof_date then p.consecutive_days_toward_shield + 1
-      else p.consecutive_days_toward_shield end
-  into next_streak, next_shields, next_shield_progress
+  select (p.grace_shields > 0 and p.last_shield_used_date is distinct from (new.proof_date - 1))
+  into used_shield
   from public.profiles p where p.id = new.user_id for update;
 
-  used_shield := prior_day = new.proof_date - 2 and exists (
-    select 1 from public.profiles p where p.id = new.user_id and p.grace_shields > 0
-      and p.last_shield_used_date is distinct from (new.proof_date - 1)
-  );
+  used_shield := coalesce(used_shield, false) and prior_day = new.proof_date - 2;
+
+  select
+    case when prior_day = new.proof_date - 1 or used_shield then p.current_streak + 1 else 1 end,
+    p.grace_shields - case when used_shield then 1 else 0 end,
+    case
+      when p.last_shield_progress_date = new.proof_date then p.consecutive_days_toward_shield
+      when prior_day = new.proof_date - 1 or used_shield then p.consecutive_days_toward_shield + 1
+      else 1
+    end
+  into next_streak, next_shields, next_shield_progress
+  from public.profiles p where p.id = new.user_id;
 
   if next_shield_progress >= 7 then
     next_shield_progress := 0;
@@ -98,6 +97,13 @@ begin
   return new;
 end;
 $$;
+
+insert into public.user_milestones(user_id, milestone_key)
+select p.id, m.milestone_key
+from public.profiles p
+cross join (values (7, 'DAY_7'), (14, 'DAY_14'), (30, 'DAY_30'), (100, 'DAY_100')) as m(days_required, milestone_key)
+where p.longest_streak >= m.days_required
+on conflict (user_id, milestone_key) do nothing;
 
 create or replace function private.create_squad_with_owner(p_name text,p_duration integer,p_habit text,p_deadline integer,p_mission_tag text)
 returns uuid language plpgsql security definer set search_path = pg_catalog, public, auth as $$

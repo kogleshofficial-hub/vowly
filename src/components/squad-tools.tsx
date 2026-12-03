@@ -69,14 +69,16 @@ export function DeadlineTicker({ deadlineHour, completed, notificationsEnabled =
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
 
   useEffect(() => {
-    setMounted(true);
-    setNow(Date.now());
+    const frame = window.requestAnimationFrame(() => setMounted(true));
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const initial = window.setTimeout(() => setNow(Date.now()), 0);
     const permissionCheck = window.setTimeout(() => {
       setPermission("Notification" in window ? Notification.permission : "unsupported");
     }, 0);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
+      window.clearTimeout(initial);
       window.clearTimeout(permissionCheck);
     };
   }, []);

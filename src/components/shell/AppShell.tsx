@@ -113,9 +113,12 @@ function CountdownCard({
   useEffect(() => {
     const update = () => setNow(Date.now());
     update();
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
     const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+    };
   }, []);
 
   const target = useMemo(() => {

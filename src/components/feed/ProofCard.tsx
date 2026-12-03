@@ -122,7 +122,8 @@ export function ProofCard({
   const lastTouch = useRef(0);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const sample = Boolean(proof.sample);

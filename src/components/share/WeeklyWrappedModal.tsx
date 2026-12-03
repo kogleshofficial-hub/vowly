@@ -125,8 +125,8 @@ export function WeeklyWrappedModal(props: Props) {
   }
 
   useEffect(() => {
-    if (open) renderCard();
-  }, [open, ratio, stats]);
+    if (open && canvasRef.current) drawWrappedCard(canvasRef.current, props, ratio, stats);
+  }, [open, ratio, stats, props]);
 
   function download() {
     renderCard();
@@ -167,7 +167,7 @@ export function WeeklyWrappedModal(props: Props) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-black tracking-wider text-[#F08A6B]">SQUAD WEEKLY WRAPPED</p>
-                <p className="mt-1 text-[10px] text-zinc-400">A real summary of your squad's last seven days.</p>
+                <p className="mt-1 text-[10px] text-zinc-400">A real summary of your squad&apos;s last seven days.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-lg border border-zinc-700 p-2 text-zinc-300"><X size={16} /></button>
             </div>

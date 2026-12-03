@@ -74,7 +74,7 @@ function drawWrappedCard(canvas: HTMLCanvasElement, props: Props, ratio: "4:5" |
     stats.matrix[row]?.forEach((checked, col) => {
       context.beginPath();
       context.arc(315 + col * cellWidth, y, 10, 0, Math.PI * 2);
-      context.fillStyle = checked ? GREEN : "#E5D9D2";
+      context.fillStyle = checked ? GREEN : OCHRE;
       context.fill();
     });
   });

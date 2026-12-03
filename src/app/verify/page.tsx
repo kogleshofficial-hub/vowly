@@ -85,7 +85,7 @@ export default function VerifyPage() {
       if (!user) throw new Error("Please sign in again.");
 
       const { data: member, error: memberError } = await db.from("squad_members")
-        .select("squad_id")
+        .select("squad_id,habit_title")
         .eq("user_id", user.id)
         .eq("status", "active")
         .limit(1)

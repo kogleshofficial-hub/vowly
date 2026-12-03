@@ -24,7 +24,7 @@ export default function Home() {
           <nav className="flex items-center gap-3 sm:gap-6">
             <span className="hidden text-sm text-zinc-500 md:inline">A better way to show up.</span>
             <span className="rounded-full border border-zinc-700/80 bg-zinc-900/60 px-3 py-2 text-[9px] font-bold tracking-[.16em] text-zinc-400 sm:px-4 sm:text-[10px]">BETA</span>
-            <Link href="/auth" className="inline-flex min-h-10 items-center rounded-full border border-zinc-700 px-4 text-xs font-semibold text-zinc-200 transition hover:border-lime/60 hover:text-lime sm:min-h-11 sm:px-5 sm:text-sm">Sign in</Link>
+            <a href="/auth" className="inline-flex min-h-10 items-center rounded-full border border-zinc-700 px-4 text-xs font-semibold text-zinc-200 transition hover:border-lime/60 hover:text-lime sm:min-h-11 sm:px-5 sm:text-sm">Sign in</a>
           </nav>
         </header>
 
@@ -41,7 +41,7 @@ export default function Home() {
               Make a daily vow with 2 to 4 people. Show up, check in, and build consistency together. Support without pressure. Just follow-through.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center">
-              <Link href="/auth" className="group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl bg-lime px-7 py-4 text-base font-extrabold text-ink shadow-[0_12px_45px_rgba(163,230,53,.15)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] active:scale-[.98] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg">
+              <a href="/auth" className="group inline-flex min-h-[58px] w-full items-center justify-center gap-3 rounded-2xl bg-lime px-7 py-4 text-base font-extrabold text-ink shadow-[0_12px_45px_rgba(163,230,53,.15)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_55px_rgba(163,230,53,.24)] active:scale-[.98] sm:w-auto sm:min-h-16 sm:px-9 sm:text-lg">
                 Start a Vow <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
               <span className="flex items-center justify-center gap-2 py-2 text-xs text-zinc-500 sm:justify-start sm:px-2 sm:text-sm"><LockKeyhole size={14}/> A small group. One daily promise.</span>

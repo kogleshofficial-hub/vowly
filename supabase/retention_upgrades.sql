@@ -36,7 +36,17 @@ grant execute on function private.is_vowly_profile_public(uuid) to anon, authent
 create policy user_milestones_read_self_or_public on public.user_milestones for select to anon, authenticated
   using (user_id = (select auth.uid()) or private.is_vowly_profile_public(user_id));
 create policy user_milestones_insert_self on public.user_milestones for insert to authenticated
-  with check (user_id = (select auth.uid()));
+  with check (
+    user_id = (select auth.uid())
+    and exists (
+      select 1 from public.profiles p
+      where p.id = user_milestones.user_id
+        and p.longest_streak >= case user_milestones.milestone_key
+          when 'DAY_7' then 7 when 'DAY_14' then 14 when 'DAY_30' then 30 when 'DAY_100' then 100
+          else 2147483647
+        end
+    )
+  );
 grant select on public.user_milestones to anon, authenticated;
 grant insert on public.user_milestones to authenticated;
 

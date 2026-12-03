@@ -1,0 +1,1 @@
+"use client";import{useRouter}from"next/navigation";import{createClient}from"@/lib/supabase/client";export function SignOutButton(){const router=useRouter();return <button onClick={async()=>{await createClient().auth.signOut();router.replace("/")}} className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-[10px] text-zinc-500">EXIT</button>}

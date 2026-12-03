@@ -18,6 +18,27 @@ const schema = z.object({
   caption: z.string().max(100).default(""),
 });
 
+function dateKeyInTimeZone(value: Date, timeZone: string): string {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(value);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(value);
+  }
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
@@ -63,14 +84,14 @@ export async function POST(request: Request) {
     if (!member) return NextResponse.json({ error: "An active squad membership is required." }, { status: 403 });
 
     const { data: preferences } = await db.from("profile_preferences")
-      .select("primary_habit")
+      .select("primary_habit,timezone")
       .eq("user_id", user.id)
       .maybeSingle();
     if (habitTitle !== member.habit_title && habitTitle !== (preferences?.primary_habit ?? "")) {
       return NextResponse.json({ error: "Choose one of your saved habits." }, { status: 400 });
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dateKeyInTimeZone(new Date(), preferences?.timezone ?? "UTC");
     const { data: existingProof, error: existingError } = await db.from("daily_proofs")
       .select("id")
       .eq("squad_id", squadId)

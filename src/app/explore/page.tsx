@@ -14,7 +14,7 @@ async function withSignedImages(db: Awaited<ReturnType<typeof createClient>>, ro
     ? await db.rpc("get_public_squad_mission_tags", { p_squad_ids: squadIds })
     : { data: [] as { squad_id: string; mission_tag: string }[] };
   const missionMap = new Map<string, string>(
-    (missionRows ?? []).map((row: { squad_id: string; mission_tag: string }) => [row.squad_id, row.mission_tag])
+    (missionRows ?? []).map((row: { squad_id: string; mission_tag: string }) => [row.squad_id, row.mission_tag] as [string, string])
   );
   return Promise.all(rows.map(async (entry) => {
     const mission_tag = missionMap.get(entry.squad_id) ?? null;

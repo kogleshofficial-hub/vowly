@@ -41,12 +41,16 @@ export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps)
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
 
   useEffect(() => {
-    const update = () => setNow(Date.now());
-    update();
-    const timer = window.setInterval(update, 1000);
-    if ("Notification" in window) setPermission(Notification.permission);
-    else setPermission("unsupported");
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const initial = window.setTimeout(() => setNow(Date.now()), 0);
+    const permissionCheck = window.setTimeout(() => {
+      setPermission("Notification" in window ? Notification.permission : "unsupported");
+    }, 0);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(initial);
+      window.clearTimeout(permissionCheck);
+    };
   }, []);
 
   const deadline = now === null ? null : (() => {
@@ -72,8 +76,12 @@ export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps)
       setPermission("unsupported");
       return;
     }
-    const result = await Notification.requestPermission();
-    setPermission(result);
+    try {
+      const result = await Notification.requestPermission();
+      setPermission(result);
+    } catch {
+      setPermission("denied");
+    }
   }
 
   return <section className="mt-4 rounded-2xl border border-amber/20 bg-amber/5 p-4">
@@ -84,9 +92,10 @@ export function DeadlineTicker({ deadlineHour, completed }: DeadlineTickerProps)
     {completed ? <p className="mt-2 text-sm text-zinc-300">Your check-in is in. Your personal progress is saved.</p> :
       expired ? <p className="mt-2 text-sm text-zinc-300">Today&apos;s target time has passed. You can still check in and keep moving.</p> :
       <><p className="mt-2 font-mono text-2xl font-bold tabular-nums text-amber">{countdown}</p><p className="mt-1 text-xs text-zinc-500">Time remaining until your selected daily deadline.</p></>}
-    {!completed && !expired && permission !== "granted" && permission !== "unsupported" &&
+    {!completed && !expired && permission === "default" &&
       <button onClick={enableReminder} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-300"><Bell size={14} /> Enable browser reminder</button>}
     {permission === "granted" && !completed && <p className="mt-2 text-[10px] text-zinc-600">Reminder works while VOWLY is open in this browser.</p>}
     {permission === "unsupported" && <p className="mt-2 text-[10px] text-zinc-600">Browser notifications are unavailable on this device.</p>}
+    {permission === "denied" && <p className="mt-2 text-[10px] text-zinc-600">Browser notifications are blocked in this browser&apos;s settings.</p>}
   </section>;
 }

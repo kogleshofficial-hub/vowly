@@ -1,1 +1,34 @@
-import type{Metadata,Viewport}from"next";import"./globals.css";export const metadata:Metadata={title:"VOWLY — Keep the promise",description:"Build habits with a small squad.",manifest:"/manifest.webmanifest",appleWebApp:{capable:true,statusBarStyle:"black-translucent",title:"VOWLY"}};export const viewport:Viewport={themeColor:"#09090B",width:"device-width",initialScale:1,maximumScale:1};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "VOWLY · Prove Your Word",
+  description: "Keep the promise. Together. Build daily habits with a small squad.",
+  authors: [{ name: "Koglesh R. Murugan" }],
+  creator: "Koglesh R. Murugan",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "VOWLY",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#09090B",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}

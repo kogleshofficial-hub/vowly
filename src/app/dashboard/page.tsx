@@ -315,6 +315,7 @@ export default async function DashboardPage({
           <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members · " + (squad.mission_tag || "Consistency") : "Build a steady routine with people beside you."}</p>
         </div>
         <div className="flex items-center gap-2">
+          <span title="Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day." className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2.5 py-1.5 font-mono text-[10px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3</span>
           <span className="rounded-full border border-lime/15 bg-lime/[0.06] px-2.5 py-1.5 font-mono text-[10px] font-bold text-lime">{profile.xp_points} XP</span>
           <SignOutButton />
         </div>
@@ -360,7 +361,7 @@ export default async function DashboardPage({
       <section className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_35%),#111114] p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Flame size={12} className="text-amber" /> YOUR STREAK</div>
+            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Flame size={12} className="text-amber" /> YOUR STREAK <span className="ml-auto rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3</span></div>
             <p className="mt-1 text-2xl font-black tabular-nums">{profile.current_streak}<span className="ml-1 text-[10px] font-semibold text-zinc-500">{profile.current_streak === 1 ? "day" : "days"}</span></p>
           </div>
           <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">

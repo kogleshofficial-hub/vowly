@@ -30,6 +30,8 @@ as $$
     and s.status = 'active'
     and s.is_paid_mode = false
     and s.stake_amount_cents = 0
+    -- Only show members who explicitly opted into public profile visibility.
+    and pp.profile_visibility is true
   order by m.joined_at asc
   limit 4;
 $$;

@@ -128,7 +128,11 @@ export function StoryFlexModal(props: Props) {
           credentials: "same-origin",
           cache: "no-store",
         });
-        if (!response.ok) throw new Error("Your proof photo could not be loaded.");
+        if (!response.ok) {
+          const details = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(details?.error || "Your proof photo could not be loaded. Please refresh and try again.");
+        }
+
         const blob = await response.blob();
         objectUrl = URL.createObjectURL(blob);
         const image = new Image();

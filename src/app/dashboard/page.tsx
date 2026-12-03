@@ -90,7 +90,7 @@ export default async function DashboardPage({ searchParams }: {
       <Link href="/" className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></Link>
       <div className="flex items-center gap-2">
         <span className="rounded-full border border-zinc-800 px-3 py-1.5 font-mono text-xs text-lime">{profile.xp_points} XP</span>
-        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>\n          <span className="hidden rounded-full border border-zinc-800 px-2.5 py-1.5 text-[10px] font-bold tracking-wide text-zinc-400 sm:inline">DAY 1 VOW</span>
+        <span className="rounded-full bg-lime/10 px-2.5 py-1.5 text-xs text-lime">{profile.rank_tier}</span>\n          <span className="rounded-full border border-zinc-800 px-1.5 py-1.5 text-[9px] font-bold tracking-wide text-zinc-400 sm:px-2.5 sm:text-[10px]">DAY 1 VOW</span>
         <SignOutButton />
       </div>
     </header>

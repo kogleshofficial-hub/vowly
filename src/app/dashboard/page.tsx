@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Camera, Flame, LockKeyhole, PlusCircle, Trophy, Users } from "lucide-react";
+import { cookies } from "next/headers";
+import { Camera, Flame, LockKeyhole, PlusCircle, ShieldCheck, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
@@ -10,6 +10,7 @@ import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/compone
 import { StreakShareModal } from "@/components/share/StreakShareModal";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
+import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
   user_id: string;
@@ -34,28 +35,156 @@ type SignedFeedItem = ProofFeedItem & {
   locked: boolean;
 };
 
+
+function InstantDemoDashboard() {
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const stories: SquadStory[] = [
+    { userId: "demo-maya", username: "maya", displayName: "Maya Chen", avatarUrl: null, habitTitle: "5:00 AM Cold Shower & Deep Work", verifiedToday: true },
+    { userId: "demo-ethan", username: "ethan", displayName: "Ethan Park", avatarUrl: null, habitTitle: "Read 20 pages", verifiedToday: true },
+    { userId: DEMO_USER_ID, username: "koglesh", displayName: "Koglesh R. Murugan", avatarUrl: null, habitTitle: "Solve 10 Add Maths Questions", verifiedToday: false },
+    { userId: "demo-noah", username: "noah", displayName: "Noah James", avatarUrl: null, habitTitle: "5km Morning Run", verifiedToday: true },
+  ];
+
+  const demoProof = (id: string, username: string, displayName: string, habit: string, visual: "morning" | "study" | "run", caption: string, streak: number): ProofFeedItem => ({
+    id,
+    squad_id: "demo-squad",
+    user_id: id,
+    username,
+    display_name: displayName,
+    avatar_url: null,
+    rank_tier: streak >= 10 ? "Ironclad" : "Initiate",
+    current_streak: streak,
+    habit_title: habit,
+    xp_earned: 50,
+    proof_date: today,
+    created_at: now.toISOString(),
+    captured_at: null,
+    capture_quality_passed: false,
+    is_public: false,
+    caption,
+    respect_count: 0,
+    fire_count: 0,
+    lightning_count: 0,
+    reacted_respect: false,
+    reacted_fire: false,
+    reacted_lightning: false,
+    comment_count: 0,
+    recent_comments: [],
+    vouch_count: 0,
+    peer_witnessed: false,
+    sample: true,
+    sampleVisual: visual,
+  });
+
+  const examples = [
+    demoProof("demo-proof-maya", "maya", "Maya Chen", "5:00 AM Cold Shower & Deep Work", "morning", "Day 14 · Started before the noise.", 14),
+    demoProof("demo-proof-ethan", "ethan", "Ethan Park", "Read 20 Pages Before Bed", "study", "Twenty pages. No excuses.", 9),
+    demoProof("demo-proof-noah", "noah", "Noah James", "5km Morning Run", "run", "One steady kilometre at a time.", 6),
+  ];
+
+  return (
+    <main className="space-y-5 pb-10">
+      <section className="rounded-[24px] border border-lime/20 bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.12),transparent_40%),#111114] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-black tracking-[.2em] text-lime">INSTANT DEMO · LOCAL PREVIEW</p>
+            <h1 className="mt-2 text-2xl font-black">Welcome to VOWLY.</h1>
+            <p className="mt-2 text-xs leading-5 text-zinc-400">Explore a sample squad and feed. Demo changes stay in this browser and are not synced to an account.</p>
+          </div>
+          <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-3 py-1.5 text-[9px] font-black tracking-wider text-amber">DEMO DATA</span>
+        </div>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
+            <Flame size={15} className="text-amber" />
+            <p className="mt-2 text-xl font-black">14</p>
+            <p className="text-[9px] text-zinc-500">Day streak</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
+            <ShieldCheck size={15} className="text-lime" />
+            <p className="mt-2 text-xl font-black">2,450</p>
+            <p className="text-[9px] text-zinc-500">XP points</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
+            <Users size={15} className="text-sky-300" />
+            <p className="mt-2 text-xl font-black">3/4</p>
+            <p className="text-[9px] text-zinc-500">Checked in</p>
+          </div>
+        </div>
+      </section>
+
+      <SquadStories stories={stories} inviteCode="DEMO05" currentUserId={DEMO_USER_ID} />
+
+      <section>
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-black tracking-[.2em] text-lime">SAMPLE ACTIVITY</p>
+            <h2 className="mt-1 text-lg font-black">The 5AM Club</h2>
+          </div>
+          <span className="text-[9px] font-bold text-zinc-500">READ-ONLY PREVIEW</span>
+        </div>
+        <div className="space-y-5">
+          {examples.map((proof) => <ProofCard key={proof.id} proof={proof} currentUserId={DEMO_USER_ID} />)}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 text-center">
+        <p className="text-sm font-bold">Ready to save your real progress?</p>
+        <p className="mt-2 text-xs leading-5 text-zinc-500">Sign in or create an account to sync your profile, squad and check-ins.</p>
+        <Link href="/auth" className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-lime px-5 py-3 text-xs font-black text-black">
+          <ShieldCheck size={15} /> Sign in to VOWLY
+        </Link>
+      </section>
+    </main>
+  );
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ invite?: string; error?: string }>;
 }) {
   const params = await searchParams;
+  const cookieStore = await cookies();
+  if (cookieStore.get(DEMO_SESSION_COOKIE)?.value === "1") return <InstantDemoDashboard />;
+
   const inviteCode = params.invite && /^[a-z0-9]{6}$/i.test(params.invite) ? params.invite.toUpperCase() : "";
   const errorMessage = params.error?.slice(0, 180);
 
-  const db = await createClient();
-  if (!db) redirect("/auth");
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) redirect("/auth");
+  const db = await createClient().catch((error) => {
+    console.warn("VOWLY database client could not be initialized.", error);
+    return null;
+  });
+  if (!db) return <InstantDemoDashboard />;
+
+  let user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
+  try {
+    const authResult = await db.auth.getUser();
+    user = authResult.data.user;
+  } catch (error) {
+    console.warn("VOWLY dashboard auth lookup failed.", error);
+  }
+  if (!user?.id) return <InstantDemoDashboard />;
 
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
-    db.from("profiles").select("*").eq("id", user.id).single(),
+    db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name").eq("user_id", user.id).maybeSingle(),
     db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
-  const profile = profileData as Profile | null;
-  if (!profile) return <main className="py-10 text-sm text-zinc-400">Your profile is being prepared. Refresh shortly.</main>;
+  const metadata = user.user_metadata ?? {};
+  const metadataUsername = typeof metadata.username === "string" ? metadata.username : "";
+  const emailUsername = user.email?.split("@")[0] ?? "";
+  const fallbackUsername = (metadataUsername || emailUsername || "member").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24) || "member";
+  const profile = (profileData as Profile | null) ?? {
+    id: user.id,
+    username: fallbackUsername,
+    avatar_url: typeof metadata.avatar_url === "string" ? metadata.avatar_url : null,
+    xp_points: 0,
+    current_streak: 0,
+    longest_streak: 0,
+    rank_tier: "Initiate" as const,
+  };
 
   let squad: Squad | null = null;
   let members: SquadMemberRow[] = [];

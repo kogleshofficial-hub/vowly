@@ -20,8 +20,19 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   if (!supabase) return NextResponse.redirect(new URL("/auth?error=configuration", url.origin));
 
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return NextResponse.redirect(new URL("/auth?error=confirmation", url.origin));
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) return NextResponse.redirect(new URL("/auth?error=confirmation", url.origin));
 
-  return NextResponse.redirect(new URL(safeNext, url.origin));
+    const response = NextResponse.redirect(new URL(safeNext, url.origin));
+    response.cookies.set("vowly_instant_demo", "", {
+      path: "/",
+      maxAge: 0,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+    });
+    return response;
+  } catch {
+    return NextResponse.redirect(new URL("/auth?error=confirmation", url.origin));
+  }
 }

@@ -28,6 +28,7 @@ interface VowlyStoreValue extends LocalStoreState {
   profile: VowlyProfileSettings;
   userId: string;
   loading: boolean;
+  demoMode: boolean;
   setFeedFilter: (filter: FeedFilter) => void;
   setPreviewUnlocked: (value: boolean) => void;
   setNotificationsOpen: (value: boolean) => void;
@@ -38,6 +39,7 @@ interface ProviderProps {
   children: ReactNode;
   userId: string;
   initialProfile: VowlyProfileSettings;
+  demoMode?: boolean;
 }
 
 const STORAGE_KEY = "vowly:local-ui:v1";
@@ -119,12 +121,13 @@ export function VowlyStoreProvider({
   children,
   userId,
   initialProfile,
+  demoMode = false,
 }: ProviderProps) {
   const router = useRouter();
   const [state, setState] = useState<LocalStoreState>(DEFAULT_STATE);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profile, setProfile] = useState<VowlyProfileSettings>(() => normalizeProfile(initialProfile));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!demoMode);
   const [hydrated, setHydrated] = useState(false);
 
   const storeProfile = useCallback((next: VowlyProfileSettings) => {
@@ -135,17 +138,19 @@ export function VowlyStoreProvider({
         JSON.stringify(next),
       );
     } catch {
-      // The signed-in database profile remains the account source of truth.
+      // The in-memory profile remains usable when browser storage is blocked.
     }
   }, [userId]);
 
   const refreshProfile = useCallback(async () => {
+    if (demoMode) return;
+
     const db = createClient();
     const [accountResult, preferencesResult] = await Promise.all([
       db.from("profiles")
         .select("username,avatar_url")
         .eq("id", userId)
-        .single(),
+        .maybeSingle(),
       db.from("profile_preferences")
         .select("display_name,bio,primary_habit,profile_visibility,auto_blur_squad_proofs,daily_deadline_hour,avatar_accent,show_deadline_countdown,reminders_enabled")
         .eq("user_id", userId)
@@ -154,18 +159,18 @@ export function VowlyStoreProvider({
 
     if (accountResult.error) throw accountResult.error;
     if (preferencesResult.error) throw preferencesResult.error;
-    if (!accountResult.data) throw new Error("Your VOWLY profile could not be found.");
 
-    storeProfile(profileFromRows(
-      accountResult.data,
-      preferencesResult.data,
-    ));
-  }, [storeProfile, userId]);
+    const fallbackAccount = {
+      username: initialProfile.username || "member",
+      avatar_url: initialProfile.avatarUrl,
+    };
+    storeProfile(profileFromRows(accountResult.data ?? fallbackAccount, preferencesResult.data));
+  }, [demoMode, initialProfile.avatarUrl, initialProfile.username, storeProfile, userId]);
 
   useEffect(() => {
     let active = true;
+    let db: ReturnType<typeof createClient> | null = null;
     let channel: RealtimeChannel | null = null;
-    const db = createClient();
 
     async function initialize() {
       try {
@@ -177,12 +182,19 @@ export function VowlyStoreProvider({
           const rawState = window.localStorage.getItem(STORAGE_KEY);
           setState(parseStoredState(rawState));
         } catch {
-          // Ignore malformed local browser data and load the account record.
+          // Ignore malformed or unavailable browser data and keep the initial profile.
         }
-        if (active) setHydrated(true);
 
+        if (active) {
+          setHydrated(true);
+          if (demoMode) setLoading(false);
+        }
+
+        if (demoMode) return;
+
+        db = createClient();
         await refreshProfile();
-        if (!active) return;
+        if (!active || !db) return;
 
         channel = db.channel("vowly-profile-" + userId)
           .on("postgres_changes", {
@@ -193,6 +205,8 @@ export function VowlyStoreProvider({
           }, () => {
             void refreshProfile().then(() => {
               if (active) router.refresh();
+            }).catch((error: unknown) => {
+              console.warn("VOWLY profile refresh failed.", error);
             });
           })
           .on("postgres_changes", {
@@ -203,11 +217,13 @@ export function VowlyStoreProvider({
           }, () => {
             void refreshProfile().then(() => {
               if (active) router.refresh();
+            }).catch((error: unknown) => {
+              console.warn("VOWLY preference refresh failed.", error);
             });
           })
           .subscribe();
       } catch (error) {
-        console.error("VOWLY profile sync could not start.", error);
+        console.warn("VOWLY profile sync could not start.", error);
       } finally {
         if (active) setLoading(false);
       }
@@ -217,9 +233,9 @@ export function VowlyStoreProvider({
 
     return () => {
       active = false;
-      if (channel) void db.removeChannel(channel);
+      if (channel && db) void db.removeChannel(channel);
     };
-  }, [refreshProfile, router, userId]);
+  }, [demoMode, refreshProfile, router, userId]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -242,6 +258,8 @@ export function VowlyStoreProvider({
     const previous = profile;
     const next = normalizeProfile({ ...profile, ...changes });
     storeProfile(next);
+
+    if (demoMode) return;
 
     try {
       const db = createClient();
@@ -266,7 +284,7 @@ export function VowlyStoreProvider({
       storeProfile(previous);
       throw error;
     }
-  }, [profile, router, storeProfile]);
+  }, [demoMode, profile, router, storeProfile]);
 
   const value = useMemo<VowlyStoreValue>(
     () => ({
@@ -275,6 +293,7 @@ export function VowlyStoreProvider({
       profile,
       userId,
       loading,
+      demoMode,
       setFeedFilter,
       setPreviewUnlocked,
       setNotificationsOpen,
@@ -286,6 +305,7 @@ export function VowlyStoreProvider({
       profile,
       userId,
       loading,
+      demoMode,
       setFeedFilter,
       setPreviewUnlocked,
       updateProfile,

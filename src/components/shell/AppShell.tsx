@@ -193,11 +193,9 @@ function CountdownCard({
 }
 
 function RightContextPanel({
-  preferences,
   squad,
   topUsers,
 }: {
-  preferences: VowlyPreferences;
   squad: VowlySquad | null;
   topUsers: TopUser[];
 }) {
@@ -339,7 +337,6 @@ function RightContextPanel({
 export function AppShell({
   children,
   user,
-  preferences,
   squad,
   topUsers,
 }: AppShellProps) {
@@ -510,7 +507,6 @@ export function AppShell({
       </div>
 
       <RightContextPanel
-        preferences={preferences}
         squad={squad}
         topUsers={topUsers}
       />

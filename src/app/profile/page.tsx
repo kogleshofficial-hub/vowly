@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { Flame, ShieldCheck, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_PREFERENCES } from "@/data/seedData";
@@ -161,7 +162,14 @@ export default async function ProfilePage() {
             {signedProofs.map((proof) => (
               <div key={proof.id} className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.06] bg-zinc-900">
                 {proof.signedUrl ? (
-                  <img src={proof.signedUrl} alt={"Private check-in from " + proof.proof_date} className="h-full w-full object-cover" />
+                  <Image
+                    src={proof.signedUrl}
+                    alt={"Private check-in from " + proof.proof_date}
+                    width={160}
+                    height={160}
+                    unoptimized
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-full items-center justify-center text-zinc-600"><ShieldCheck size={20} /></div>
                 )}

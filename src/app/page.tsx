@@ -88,6 +88,22 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-canvas text-ink">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            name: "VOWLY · Prove Your Word",
+            url: "https://vowly-ochre.vercel.app",
+            applicationCategory: "LifestyleApplication",
+            operatingSystem: "Web",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+            founder: { "@type": "Person", name: "Koglesh R. Murugan" },
+            description: "A small-squad habit tracker for daily accountability, proof check-ins, and personal streaks."
+          })
+        }}
+      />
       <header className="sticky top-0 z-40 h-16 border-b border-[#111315]/[0.08] bg-[#FAF9F6]/85 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1240px] items-center justify-between px-5 sm:px-8">
           <Link href="/" aria-label="VOWLY home" className="flex items-center gap-2.5">

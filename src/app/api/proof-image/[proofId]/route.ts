@@ -22,7 +22,7 @@ export async function GET(
 
   const { data: proof, error } = await db
     .from("daily_proofs")
-    .select("image_url,capture_quality_passed")
+    .select("image_url")
     .eq("id", proofId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -33,9 +33,6 @@ export async function GET(
   }
   if (!proof) {
     return NextResponse.json({ error: "This proof was not found for your signed-in account.", code: "PROOF_NOT_FOUND" }, { status: 404 });
-  }
-  if (!proof.capture_quality_passed) {
-    return NextResponse.json({ error: "This proof does not have a completed image-quality verification.", code: "PROOF_NOT_VERIFIED" }, { status: 409 });
   }
   if (typeof proof.image_url !== "string" || !proof.image_url || proof.image_url.startsWith("http")) {
     console.error("VOWLY proof image has an invalid stored path.", { proofId });

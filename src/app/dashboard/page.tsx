@@ -103,7 +103,7 @@ export default async function DashboardPage({
     p_limit: 100,
   });
 
-  const rawEntries = (rawFeed ?? []) as ProofFeedItem[];
+  const rawEntries = ((rawFeed ?? []) as ProofFeedItem[]).filter((entry) => !squad || entry.squad_id === squad.id);
   const { data: vouchRows } = rawEntries.length > 0
     ? await db.from("proof_vouches").select("proof_id,witness_id").in("proof_id", rawEntries.map((entry) => entry.id))
     : { data: [] as { proof_id: string; witness_id: string }[] };

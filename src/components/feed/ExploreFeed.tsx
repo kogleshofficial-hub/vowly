@@ -143,9 +143,8 @@ export function ExploreFeed({
   error?: string;
 }) {
   const [tab, setTab] = useState<FeedTab>("latest");
-  const seeded = entries.length < 5 ? [...entries, ...samplePosts] : entries;
-
   const visible = useMemo(() => {
+    const seeded = entries.length < 5 ? [...entries, ...samplePosts] : [...entries];
     const filtered = tab === "fiveam"
       ? seeded.filter((entry) => /5\s?(?:am|:00)|05:00|five.?a\.?m/i.test(entry.habit_title))
       : [...seeded];
@@ -157,7 +156,7 @@ export function ExploreFeed({
     }
 
     return filtered;
-  }, [seeded, tab]);
+  }, [entries, tab]);
 
   const tabs: { id: FeedTab; label: string }[] = [
     { id: "latest", label: "Latest Check-Ins" },

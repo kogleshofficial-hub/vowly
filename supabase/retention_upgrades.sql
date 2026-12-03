@@ -125,6 +125,7 @@ returns uuid language sql set search_path = pg_catalog, public, auth as $$
 $$;
 revoke all on function private.create_squad_with_owner(text,integer,text,integer,text) from public, anon;
 revoke all on function public.create_squad_with_owner(text,integer,text,integer,text) from public, anon;
+grant execute on function private.create_squad_with_owner(text,integer,text,integer,text) to authenticated;
 grant execute on function public.create_squad_with_owner(text,integer,text,integer,text) to authenticated;
 
 create or replace function private.update_squad_mission_tag(p_squad_id uuid,p_mission_tag text)
@@ -147,5 +148,6 @@ returns void language sql set search_path = pg_catalog, public, auth as $$
 $$;
 revoke all on function private.update_squad_mission_tag(uuid,text) from public, anon;
 revoke all on function public.update_squad_mission_tag(uuid,text) from public, anon;
+grant execute on function private.update_squad_mission_tag(uuid,text) to authenticated;
 grant execute on function public.update_squad_mission_tag(uuid,text) to authenticated;
 notify pgrst, 'reload schema';

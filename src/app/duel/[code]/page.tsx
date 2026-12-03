@@ -54,7 +54,7 @@ export default async function DuelInvitePage({
         <section className="overflow-hidden rounded-[2rem] border border-zinc-800 bg-[#111114] shadow-[0_24px_90px_rgba(0,0,0,0.5)]">
           <div className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(163,230,53,0.18),transparent_60%)] px-6 pb-7 pt-8 text-center">
             <p className="text-[10px] font-black tracking-[.24em] text-lime">YOU&apos;VE BEEN CHALLENGED</p>
-            <h1 className="mt-3 text-3xl font-black tracking-tight">Your next 7 days start here.</h1>
+            <h1 className="mt-3 text-3xl font-black tracking-tight">Your next {invite.squad_duration} days start here.</h1>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-zinc-400">A friend has made a promise. Join their squad and keep the chain moving together.</p>
 
             <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3">

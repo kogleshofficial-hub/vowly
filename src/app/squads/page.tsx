@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +40,7 @@ export default async function SquadsPage() {
     db.rpc("list_open_squads"),
   ]);
 
-  let squadContent: React.ReactNode = null;
+  let squadContent: ReactNode = null;
   if (membership) {
     const [{ data: squad }, { data: memberRows }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),

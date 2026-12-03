@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame, SmartVerifyError } from "@/lib/smartVerify";
 import { ProofShareControls } from "@/components/proof-share-controls";
+import { StreakShareModal } from "@/components/share/StreakShareModal";
 import { ArrowLeft, Camera, CheckCircle2, RefreshCw, SwitchCamera, X } from "lucide-react";
 
 type Outcome = {
@@ -16,6 +17,13 @@ type Outcome = {
   captureQualityPassed: boolean;
 };
 
+type ShareContext = {
+  streak: number;
+  habitTitle: string;
+  squadName: string;
+  multiplier: number;
+};
+
 export default function VerifyPage() {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -24,6 +32,7 @@ export default function VerifyPage() {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Outcome | null>(null);
+  const [shareContext, setShareContext] = useState<ShareContext | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -112,6 +121,16 @@ export default function VerifyPage() {
         throw new Error("The server could not confirm the camera image integrity check. Please retake it.");
       }
 
+      const [{ data: squadDetails }, { data: profileDetails }] = await Promise.all([
+        db.from("squads").select("name,multiplier").eq("id", member.squad_id).maybeSingle(),
+        db.from("profiles").select("current_streak").eq("id", user.id).maybeSingle(),
+      ]);
+      setShareContext({
+        streak: profileDetails?.current_streak ?? 1,
+        habitTitle: member.habit_title || "My daily habit",
+        squadName: squadDetails?.name || "My VOWLY squad",
+        multiplier: Number(squadDetails?.multiplier ?? 1),
+      });
       setResult(data);
       stream.current?.getTracks().forEach((track) => track.stop());
     } catch (cause) {
@@ -166,6 +185,7 @@ export default function VerifyPage() {
     {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 p-3 text-sm text-red-300">{error}</p>}
 
     {result ? <div className="mt-6 space-y-3">
+      {shareContext && <StreakShareModal proofId={result.proofId} {...shareContext} />}
       <div className="rounded-2xl border border-zinc-800 p-4">
         <p className="text-sm font-semibold">Share your check-in</p>
         <p className="mt-1 text-xs leading-5 text-zinc-500">Public sharing stays off unless you explicitly create a link.</p>

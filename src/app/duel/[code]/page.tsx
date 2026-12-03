@@ -1,0 +1,115 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight, Flame, ShieldCheck, Users, Zap } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+
+type DuelInvite = {
+  invite_code: string;
+  challenger_name: string;
+  challenger_avatar: string | null;
+  challenger_streak: number;
+  squad_name: string;
+  squad_streak: number;
+  squad_duration: number;
+  member_count: number;
+  habit_title: string;
+};
+
+export default async function DuelInvitePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { code: rawCode } = await params;
+  const { error: errorCode } = await searchParams;
+  const code = rawCode.toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) notFound();
+
+  const db = await createClient();
+  if (!db) notFound();
+  const [{ data, error }, { data: authData }] = await Promise.all([
+    db.rpc("get_public_duel_invite", { p_code: code }),
+    db.auth.getUser(),
+  ]);
+  const payload = data as DuelInvite[] | DuelInvite | null;
+  const invite = Array.isArray(payload) ? payload[0] : payload;
+  if (error || !invite) notFound();
+
+  const acceptHref = authData.user
+    ? `/duel/${code}/accept`
+    : `/auth?duel=${encodeURIComponent(code)}`;
+  const full = invite.member_count >= 4;
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#09090b] px-4 py-10 text-white">
+      <div className="w-full max-w-lg">
+        <header className="mb-7 flex items-center justify-between">
+          <Link href="/" className="text-lg font-black tracking-[.2em]">VOWLY<span className="text-lime">.</span></Link>
+          <span className="rounded-full border border-lime/20 bg-lime/[0.07] px-3 py-1.5 text-[9px] font-bold tracking-[.16em] text-lime">SQUAD INVITE</span>
+        </header>
+
+        <section className="overflow-hidden rounded-[2rem] border border-zinc-800 bg-[#111114] shadow-[0_24px_90px_rgba(0,0,0,0.5)]">
+          <div className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(163,230,53,0.18),transparent_60%)] px-6 pb-7 pt-8 text-center">
+            <p className="text-[10px] font-black tracking-[.24em] text-lime">YOU&apos;VE BEEN CHALLENGED</p>
+            <h1 className="mt-3 text-3xl font-black tracking-tight">Your next 7 days start here.</h1>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-zinc-400">A friend has made a promise. Join their squad and keep the chain moving together.</p>
+
+            <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <div className="rounded-2xl border border-zinc-700 bg-black/30 p-4">
+                <UserAvatar name={invite.challenger_name} avatarUrl={invite.challenger_avatar} size={66} />
+                <p className="mt-3 truncate text-sm font-bold">{invite.challenger_name}</p>
+                <p className="mt-1 inline-flex items-center justify-center gap-1 text-[10px] text-amber"><Flame size={12} /> {invite.challenger_streak} day streak</p>
+              </div>
+              <div className="text-center">
+                <p className="text-2xl font-black italic text-lime">VS</p>
+                <p className="mt-1 text-[8px] font-bold tracking-widest text-zinc-600">TOGETHER</p>
+              </div>
+              <div className="rounded-2xl border border-lime/25 bg-lime/[0.06] p-4">
+                <div className="mx-auto flex h-[66px] w-[66px] items-center justify-center rounded-full border border-dashed border-lime/40 bg-lime/10"><Zap size={25} className="text-lime" /></div>
+                <p className="mt-3 text-sm font-bold">You</p>
+                <p className="mt-1 text-[10px] text-zinc-500">Your next streak</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-zinc-800 p-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime/10 text-lime"><ShieldCheck size={20} /></div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-bold tracking-[.16em] text-zinc-500">THE ACTIVE SQUAD VOW</p>
+                <h2 className="mt-1 truncate text-base font-black">{invite.squad_name}</h2>
+              </div>
+              <div className="text-right">
+                <p className="text-lg font-black text-amber">{invite.squad_streak}</p>
+                <p className="text-[9px] text-zinc-500">day streak</p>
+              </div>
+            </div>
+            <div className="mt-4 rounded-xl border border-zinc-800 bg-black/20 p-4">
+              <p className="text-[9px] font-bold tracking-[.14em] text-zinc-500">DAILY HABIT</p>
+              <p className="mt-2 text-sm font-semibold">{invite.habit_title}</p>
+              <div className="mt-3 flex items-center gap-2 text-[10px] text-zinc-500">
+                <Users size={13} /> {invite.member_count}/4 members
+                <span>·</span>
+                {invite.squad_duration}-day squad
+              </div>
+            </div>
+            {errorCode === "already-in-squad" && <p role="alert" className="mt-4 rounded-xl border border-amber/30 p-3 text-xs text-amber">You are already in an active squad. VOWLY supports one active squad per account.</p>}
+            {errorCode === "full" && <p role="alert" className="mt-4 rounded-xl border border-amber/30 p-3 text-xs text-amber">This squad is full. Ask your friend for another invite when a place opens.</p>}
+            <Link
+              href={full ? "#" : acceptHref}
+              aria-disabled={full}
+              className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-black transition ${full ? "pointer-events-none bg-zinc-800 text-zinc-500" : "bg-lime text-ink active:scale-[.99]"}`}
+            >
+              {full ? "Squad is full" : "Accept Challenge & Join Squad"} {!full && <ArrowRight size={17} />}
+            </Link>
+            <p className="mt-4 text-center text-[10px] leading-5 text-zinc-600">Free to join. No payments or deposits. Your private proof photos remain inside your squad.</p>
+          </div>
+        </section>
+        <p className="mt-6 text-center text-[10px] text-zinc-600">VOWLY · Prove Your Word</p>
+      </div>
+    </main>
+  );
+}

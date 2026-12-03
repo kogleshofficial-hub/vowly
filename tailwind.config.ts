@@ -1,1 +1,0 @@
-import type {Config} from "tailwindcss";const config:Config={content:["./src/**/*.{js,ts,jsx,tsx,mdx}"],theme:{extend:{colors:{ink:"#09090B",panel:"#121215",line:"#27272A",lime:"#A3E635",amber:"#F59E0B",pulse:"#EF4444"},fontFamily:{mono:["ui-monospace","monospace"]},boxShadow:{glow:"0 0 32px rgba(163,230,53,.18)"}}},plugins:[]};export default config;

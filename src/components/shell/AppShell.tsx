@@ -201,10 +201,12 @@ function RightContextPanel({
   preferences,
   squad,
   topUsers,
+  currentUsername,
 }: {
   preferences: VowlyPreferences;
   squad: VowlySquad | null;
   topUsers: TopUser[];
+  currentUsername: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -269,7 +271,7 @@ function RightContextPanel({
                     <span className={member.verifiedToday ? "text-[8px] font-bold tracking-wider text-lime" : "text-[8px] font-bold tracking-wider text-amber"}>
                       {member.verifiedToday ? "VERIFIED" : "PENDING"}
                     </span>
-                    {!member.verifiedToday && member.username !== user.username && (
+                    {!member.verifiedToday && member.username !== currentUsername && (
                       <NudgeButton recipientId={member.userId} />
                     )}
                   </div>
@@ -499,6 +501,7 @@ export function AppShell({
         preferences={preferences}
         squad={squad}
         topUsers={topUsers}
+        currentUsername={user.username}
       />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-white/[0.08] bg-[#09090B]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">

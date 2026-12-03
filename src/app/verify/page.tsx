@@ -145,7 +145,7 @@ export default function VerifyPage() {
           <p className="mt-5 text-xs font-bold tracking-widest text-lime">CAPTURE QUALITY PASSED</p>
           <h2 className="mt-3 text-3xl font-black">+{result.xp} XP</h2>
           <p className="mt-3 text-sm text-zinc-300">Live capture received · {captureTime}</p>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">{result.verdict} The server also matched the uploaded JPEG's SHA-256 hash.</p>
+          <p className="mt-2 text-xs leading-5 text-zinc-500">{result.verdict} The server also matched the uploaded JPEG&apos;s SHA-256 hash.</p>
           <span className="mt-4 rounded-full border border-lime/20 bg-lime/10 px-3 py-1.5 text-[10px] font-bold tracking-wide text-lime">AWAITING PEER VOUCH</span>
           <p className="mt-3 break-all text-[9px] text-zinc-600">SHA-256 · {result.proofHash}</p>
         </div>

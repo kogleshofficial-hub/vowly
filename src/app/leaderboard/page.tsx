@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Flame, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ export default async function LeaderboardPage() {
       entries.length === 0 ? <p className="panel mt-6 rounded-2xl p-5 text-sm text-zinc-400">No rankings yet. Complete a check-in to begin.</p> :
       <div className="mt-7 space-y-2">{entries.map((entry) => <div key={entry.rank_position} className={`flex items-center gap-3 rounded-2xl border p-4 ${entry.is_current_user ? "border-lime/40 bg-lime/5" : "border-zinc-800 bg-panel"}`}>
         <span className="w-7 text-center font-mono text-sm font-bold text-zinc-500">#{entry.rank_position}</span>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-800 font-bold text-lime">{entry.avatar_url ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" /> : entry.username.slice(0, 1).toUpperCase()}</div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-800 font-bold text-lime">{entry.avatar_url ? <Image src={entry.avatar_url} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : entry.username.slice(0, 1).toUpperCase()}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{entry.username}{entry.is_current_user ? " · You" : ""}</p><p className="mt-1 text-[11px] text-zinc-500">{entry.rank_tier} · {entry.current_streak} day streak</p></div>
         <div className="text-right"><p className="font-mono text-sm font-bold text-lime">{entry.xp_points}</p><p className="text-[9px] text-zinc-600">XP</p></div>
         {entry.rank_position === 1 && <Flame className="text-amber" size={16} />}

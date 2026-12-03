@@ -3,6 +3,7 @@ import { Flame, ShieldCheck, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_PREFERENCES } from "@/data/seedData";
 import type { VowlyPreferences } from "@/types/vowly";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 type ProofRow = {
   id: string;
@@ -74,9 +75,7 @@ export default async function ProfilePage() {
         <div className="h-24 bg-[radial-gradient(ellipse_at_20%_0%,rgba(163,230,53,.18),transparent_65%),linear-gradient(120deg,#15191a,#111114)]" />
         <div className="px-5 pb-5">
           <div className="-mt-8 flex items-end justify-between gap-3">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-4 border-[#111114] text-2xl font-black text-ink" style={{ backgroundColor: preferences.avatar_accent }}>
-              {displayName.slice(0, 1).toUpperCase()}
-            </div>
+            <UserAvatar currentUser size={64} className="border-4 border-[#111114] text-2xl" />
             <span className={preferences.profile_visibility ? "rounded-full bg-lime/10 px-3 py-1.5 text-[9px] font-bold text-lime" : "rounded-full bg-zinc-800 px-3 py-1.5 text-[9px] font-bold text-zinc-400"}>
               {preferences.profile_visibility ? "PUBLIC PROFILE" : "PRIVATE PROFILE"}
             </span>
@@ -89,6 +88,7 @@ export default async function ProfilePage() {
           </div>
           <p className="mt-1 text-xs text-zinc-500">@{profile.username}</p>
           {preferences.bio && <p className="mt-3 text-sm leading-6 text-zinc-400">{preferences.bio}</p>}
+          {preferences.primary_habit && <div className="mt-4 inline-flex rounded-full bg-lime/10 px-3 py-1.5 text-xs font-semibold text-lime">{preferences.primary_habit}</div>}
           <div className="mt-5 flex items-center justify-between text-xs">
             <span className="font-semibold text-zinc-300">{profile.rank_tier}</span>
             <span className="font-mono text-zinc-500">{profile.xp_points.toLocaleString()} / {rankProgress.next.toLocaleString()} XP · {rankProgress.label}</span>

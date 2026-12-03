@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteButtons } from "@/components/squad-tools";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 export default async function SquadsPage() {
   const db = await createClient();
@@ -43,7 +44,7 @@ export default async function SquadsPage() {
 
   const memberIds = (members ?? []).map((member) => member.user_id);
   const [peers, proofs] = await Promise.all([
-    db.from("squad_peer_profiles").select("user_id,username,avatar_url,rank_tier").in("user_id", memberIds),
+    db.from("squad_peer_profiles").select("user_id,username,display_name,avatar_url,rank_tier").in("user_id", memberIds),
     db.from("daily_proofs").select("user_id").eq("squad_id", squad.id).eq("proof_date", new Date().toISOString().slice(0, 10)),
   ]);
   const profileMap = new Map((peers.data ?? []).map((profile) => [profile.user_id, profile]));
@@ -69,11 +70,9 @@ export default async function SquadsPage() {
             const profile = profileMap.get(member.user_id);
             return (
               <div key={member.user_id} className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-sm font-bold text-lime">
-                  {profile?.username?.slice(0, 1).toUpperCase() ?? "V"}
-                </div>
+                <UserAvatar name={profile?.display_name || profile?.username} username={profile?.username} avatarUrl={profile?.avatar_url} size={36} currentUser={member.user_id === user.id} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{member.user_id === user.id ? profile?.username + " · You" : profile?.username ?? "Squad member"}</p>
+                  <p className="truncate text-xs font-semibold">{(profile?.display_name || profile?.username || "Squad member") + (member.user_id === user.id ? " · You" : "")}</p>
                   <p className="mt-1 truncate text-[10px] text-zinc-500">{member.habit_title}</p>
                 </div>
                 <span className={verified.has(member.user_id) ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>

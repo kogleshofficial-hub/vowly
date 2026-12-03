@@ -2,6 +2,7 @@ import { Compass, Flame, ShieldCheck, Users } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { PublicCommunityEntry } from "@/types/vowly";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en", {
@@ -52,11 +53,7 @@ export default async function ExplorePage() {
           {entries.map((entry, index) => (
             <article key={entry.username + entry.created_at + index} className="rounded-2xl border border-white/[0.08] bg-[#111114] p-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-zinc-800 text-sm font-bold text-lime">
-                  {entry.avatar_url
-                    ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" />
-                    : entry.display_name.slice(0, 1).toUpperCase()}
-                </div>
+                <UserAvatar name={entry.display_name} username={entry.username} avatarUrl={entry.avatar_url} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-bold">{entry.display_name}</p>

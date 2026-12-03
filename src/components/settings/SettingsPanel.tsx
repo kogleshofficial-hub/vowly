@@ -1,10 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, EyeOff, LockKeyhole, Save, ShieldCheck } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Save,
+  ShieldCheck,
+} from "lucide-react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { useVowlyStore } from "@/context/VowlyStoreContext";
 import { ACCENT_OPTIONS } from "@/data/seedData";
-import { createClient } from "@/lib/supabase/client";
 import type { AccentColor, VowlyPreferences } from "@/types/vowly";
 
 interface Props {
@@ -14,6 +23,41 @@ interface Props {
 
 interface FormState extends VowlyPreferences {
   username: string;
+  avatar_url: string | null;
+}
+
+async function compressAvatar(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Choose an image file.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Choose an image smaller than 10 MB.");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new window.Image();
+    image.src = objectUrl;
+    await image.decode();
+
+    const scale = Math.min(1, 320 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image processing is unavailable in this browser.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    for (const quality of [0.82, 0.74, 0.66, 0.58, 0.5]) {
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      if (dataUrl.length <= 80000) return dataUrl;
+    }
+
+    throw new Error("This image could not be compressed enough. Try a smaller photo.");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function Toggle({
@@ -51,16 +95,60 @@ function Toggle({
 
 export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>({
+  const { profile, updateProfile } = useVowlyStore();
+  const [form, setForm] = useState<FormState>(() => ({
     ...initialPreferences,
     username: initialUsername,
-  });
+    avatar_url: profile.avatarUrl,
+    primary_habit: profile.primaryHabit || initialPreferences.primary_habit || "",
+    bio: profile.bio || initialPreferences.bio || "",
+    display_name: profile.displayName || initialPreferences.display_name || initialUsername,
+    profile_visibility: profile.isPublic,
+    auto_blur_squad_proofs: profile.blurProofs,
+    daily_deadline_hour: profile.deadlineHour,
+    avatar_accent: profile.avatarAccent,
+    show_deadline_countdown: profile.showDeadlineCountdown,
+    reminders_enabled: profile.remindersEnabled,
+  }));
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (dirty) return;
+    setForm({
+      ...initialPreferences,
+      username: profile.username || initialUsername,
+      avatar_url: profile.avatarUrl,
+      primary_habit: profile.primaryHabit,
+      bio: profile.bio,
+      display_name: profile.displayName || profile.username,
+      profile_visibility: profile.isPublic,
+      auto_blur_squad_proofs: profile.blurProofs,
+      daily_deadline_hour: profile.deadlineHour,
+      avatar_accent: profile.avatarAccent,
+      show_deadline_countdown: profile.showDeadlineCountdown,
+      reminders_enabled: profile.remindersEnabled,
+    });
+  }, [dirty, initialPreferences, initialUsername, profile]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setDirty(true);
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function choosePhoto(file?: File) {
+    if (!file) return;
+    setError("");
+    setMessage("");
+    try {
+      const avatarUrl = await compressAvatar(file);
+      update("avatar_url", avatarUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "This image could not be processed.");
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -69,7 +157,11 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
     setMessage("");
     setError("");
 
-    const username = form.username.trim().toLowerCase();
+    const username = form.username
+      .trim()
+      .replace(/^@/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "");
     if (!/^[a-z0-9_]{2,24}$/.test(username)) {
       setError("Use 2 to 24 lowercase letters, numbers or underscores for your username.");
       setBusy(false);
@@ -77,24 +169,27 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
     }
 
     try {
-      const { error: saveError } = await createClient().rpc("save_profile_preferences", {
-        p_username: username,
-        p_display_name: form.display_name.trim(),
-        p_bio: form.bio.trim(),
-        p_avatar_accent: form.avatar_accent,
-        p_profile_visibility: form.profile_visibility,
-        p_auto_blur_squad_proofs: form.auto_blur_squad_proofs,
-        p_show_deadline_countdown: form.show_deadline_countdown,
-        p_daily_deadline_hour: form.daily_deadline_hour,
-        p_reminders_enabled: form.reminders_enabled,
+      await updateProfile({
+        displayName: form.display_name.trim() || username,
+        username,
+        bio: form.bio.slice(0, 120),
+        avatarUrl: form.avatar_url,
+        primaryHabit: form.primary_habit.trim(),
+        isPublic: form.profile_visibility,
+        blurProofs: form.auto_blur_squad_proofs,
+        deadlineHour: form.daily_deadline_hour,
+        avatarAccent: form.avatar_accent,
+        showDeadlineCountdown: form.show_deadline_countdown,
+        remindersEnabled: form.reminders_enabled,
       });
 
-      if (saveError) throw saveError;
       setForm((current) => ({ ...current, username }));
-      setMessage("Your settings have been saved.");
+      setDirty(false);
+      setMessage("Profile updated");
+      window.setTimeout(() => setMessage(""), 2600);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Settings could not be saved.");
+      setError(cause instanceof Error ? cause.message : "Your profile could not be saved.");
     } finally {
       setBusy(false);
     }
@@ -106,51 +201,110 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
 
   return (
     <form onSubmit={save} className="space-y-5">
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-lime/[0.08] p-2 text-lime"><Eye size={17} /></div>
           <div>
-            <h2 className="text-sm font-bold">Profile details</h2>
+            <h2 className="text-sm font-bold">Edit profile</h2>
             <p className="mt-0.5 text-[11px] text-zinc-500">The information shown on your VOWLY profile.</p>
           </div>
         </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-4 border-b border-white/[0.06] pb-5">
+          <div className="relative">
+            <UserAvatar
+              name={form.display_name}
+              username={form.username}
+              avatarUrl={form.avatar_url}
+              size={80}
+              accent={form.avatar_accent}
+            />
+            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#111114] bg-lime text-ink">
+              <Camera size={13} />
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                void choosePhoto(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="rounded-xl bg-lime px-4 py-2.5 text-xs font-bold text-ink"
+            >
+              Change Photo
+            </button>
+            <button
+              type="button"
+              onClick={() => update("avatar_url", null)}
+              disabled={!form.avatar_url}
+              className="rounded-xl border border-zinc-700 px-4 py-2.5 text-xs font-semibold text-zinc-300 disabled:opacity-40"
+            >
+              Remove Photo
+            </button>
+          </div>
+        </div>
+
         <div className="mt-5 grid gap-4">
           <label className="block text-xs font-semibold text-zinc-400">
             Display name
             <input
               value={form.display_name}
-              onChange={(event) => update("display_name", event.target.value)}
+              onChange={(event) => update("display_name", event.target.value.slice(0, 48))}
               maxLength={48}
               placeholder="Your name"
               className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
             />
           </label>
+
           <label className="block text-xs font-semibold text-zinc-400">
             Username
             <div className="mt-2 flex items-center rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 focus-within:border-lime/50">
               <span className="text-sm text-zinc-600">@</span>
               <input
                 value={form.username}
-                onChange={(event) => update("username", event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                onChange={(event) => update("username", event.target.value.replace(/^@/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24))}
                 maxLength={24}
                 minLength={2}
+                required
                 className="w-full bg-transparent py-3 pl-1 text-sm text-white outline-none"
               />
             </div>
+            <span className="mt-1 block text-[10px] font-normal text-zinc-600">2 to 24 lowercase letters, numbers or underscores.</span>
           </label>
+
           <label className="block text-xs font-semibold text-zinc-400">
             Bio
             <textarea
               value={form.bio}
-              onChange={(event) => update("bio", event.target.value)}
-              maxLength={160}
+              onChange={(event) => update("bio", event.target.value.slice(0, 120))}
+              maxLength={120}
               rows={3}
-              placeholder="A short note about what you are working on."
+              placeholder="A short note about you."
               className="mt-2 w-full resize-none rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
             />
-            <span className="mt-1 block text-right text-[10px] font-normal text-zinc-600">{form.bio.length}/160</span>
+            <span className="mt-1 block text-right text-[10px] font-normal tabular-nums text-zinc-600">{form.bio.length}/120</span>
+          </label>
+
+          <label className="block text-xs font-semibold text-zinc-400">
+            Primary Habit Tag
+            <input
+              value={form.primary_habit}
+              onChange={(event) => update("primary_habit", event.target.value.slice(0, 120))}
+              maxLength={120}
+              placeholder="Reading, running, daily practice..."
+              className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
+            />
           </label>
         </div>
+
         <div className="mt-5 border-t border-white/[0.06] pt-4">
           <p className="text-xs font-semibold text-zinc-400">Avatar accent</p>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -172,7 +326,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-lime/[0.08] p-2 text-lime"><LockKeyhole size={17} /></div>
           <div>
@@ -196,8 +350,8 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
           <Toggle
             checked={form.auto_blur_squad_proofs}
             onChange={(value) => update("auto_blur_squad_proofs", value)}
-            label="Blur squad previews until I check in"
-            description="Controls the preview treatment in the interface. Private image access is still enforced by the server."
+            label="Blur squad proofs until verified"
+            description="Hide squad proof images until a capture quality check or a peer vouch is recorded."
           />
           <Toggle
             checked={form.show_deadline_countdown}
@@ -223,7 +377,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
             onChange={(event) => update("daily_deadline_hour", Number(event.target.value))}
             className="mt-2 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-3 text-sm text-white outline-none focus:border-lime/50"
           >
-            {[21, 22, 23].map((hour) => (
+            {Array.from({ length: 24 }, (_, hour) => (
               <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>
             ))}
           </select>
@@ -233,7 +387,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
             checked={form.reminders_enabled}
             onChange={(value) => update("reminders_enabled", value)}
             label="Browser reminder"
-            description="A reminder can appear while this page is open and browser notifications are permitted. It is not a background push notification."
+            description="A reminder can appear while this page is open and browser notifications are permitted. It does not run in the background."
           />
         </div>
       </section>
@@ -258,7 +412,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         disabled={busy}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-lime py-3.5 text-sm font-extrabold text-ink transition hover:bg-lime/90 active:scale-[.98] disabled:opacity-50"
       >
-        <Save size={16} />{busy ? "Saving settings…" : "Save settings"}
+        <Save size={16} />{busy ? "Saving settings..." : "Save changes"}
       </button>
     </form>
   );

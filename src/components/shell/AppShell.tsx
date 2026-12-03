@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { VowlyLogo } from "@/components/ui/VowlyLogo";
+import { NudgeButton } from "@/components/squad-growth";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
 import type { VowlyPreferences, VowlySquad } from "@/types/vowly";
 
@@ -264,9 +265,14 @@ function RightContextPanel({
                       {member.habitTitle}
                     </p>
                   </div>
-                  <span className={member.verifiedToday ? "text-[8px] font-bold tracking-wider text-lime" : "text-[8px] font-bold tracking-wider text-amber"}>
-                    {member.verifiedToday ? "VERIFIED" : "PENDING"}
-                  </span>
+                  <div className="flex flex-col items-end">
+                    <span className={member.verifiedToday ? "text-[8px] font-bold tracking-wider text-lime" : "text-[8px] font-bold tracking-wider text-amber"}>
+                      {member.verifiedToday ? "VERIFIED" : "PENDING"}
+                    </span>
+                    {!member.verifiedToday && member.username !== user.username && (
+                      <NudgeButton recipientId={member.userId} />
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

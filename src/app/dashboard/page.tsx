@@ -46,7 +46,6 @@ export default async function DashboardPage({ searchParams }: {
     .select("id,squad_id,sender_id,created_at")
     .eq("recipient_id", user.id)
     .is("read_at", null)
-    .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

@@ -38,6 +38,7 @@ export type ProofFeedItem = {
   is_public: boolean;
   caption: string;
   squad_name?: string | null;
+  mission_tag?: string | null;
   respect_count: number;
   fire_count: number;
   lightning_count: number;
@@ -216,6 +217,7 @@ export function ProofCard({
           <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : mounted ? relativeTime(proof.created_at) : " "}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="max-w-full truncate rounded-full border border-lime/15 bg-lime/[0.07] px-2.5 py-1 text-[10px] font-semibold text-lime">{proof.habit_title || "Daily vow"}</span>
+            {proof.mission_tag && <span className="rounded-full border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-2 py-1 text-[9px] font-semibold text-[#F08A6B]">{proof.mission_tag}</span>}
             <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
             {sample && <span className="rounded-full border border-amber/25 bg-amber/[0.08] px-2 py-1 text-[9px] font-bold text-amber">EXAMPLE POST</span>}
           </div>

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteButtons } from "@/components/squad-tools";
+import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
+import { updateSquadMissionTagAction } from "@/app/actions";
 import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
@@ -54,17 +56,24 @@ export default async function SquadsPage() {
     if (squad) {
       const members = (memberRows ?? []) as Member[];
       const memberIds = members.map((member) => member.user_id);
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const weekStartDate = new Date();
+      weekStartDate.setUTCHours(0, 0, 0, 0);
+      weekStartDate.setUTCDate(weekStartDate.getUTCDate() - 6);
+      const weekStartKey = weekStartDate.toISOString().slice(0, 10);
       const [peerResult, proofResult] = await Promise.all([
         db.from("squad_peer_profiles")
           .select("user_id,username,display_name,avatar_url,rank_tier")
           .in("user_id", memberIds),
         db.from("daily_proofs")
-          .select("user_id")
+          .select("user_id,proof_date")
           .eq("squad_id", squad.id)
-          .eq("proof_date", new Date().toISOString().slice(0, 10)),
+          .gte("proof_date", weekStartKey)
+          .lte("proof_date", todayKey),
       ]);
       const profileMap = new Map(((peerResult.data ?? []) as Peer[]).map((peer) => [peer.user_id, peer]));
-      const verified = new Set((proofResult.data ?? []).map((proof) => proof.user_id));
+      const weeklyProofRows = proofResult.data ?? [];
+      const verified = new Set(weeklyProofRows.filter((proof) => proof.proof_date === todayKey).map((proof) => proof.user_id));
       const canManageDiscovery = membership.role === "owner";
 
       squadContent = (
@@ -72,7 +81,7 @@ export default async function SquadsPage() {
           <header className="mt-7">
             <p className="text-[10px] font-bold tracking-[.18em] text-lime">YOUR PEOPLE</p>
             <h1 className="mt-2 text-3xl font-black">{squad.name}</h1>
-            <p className="mt-2 text-sm text-zinc-500">{members.length} of 4 members · {squad.duration_days}-day squad</p>
+            <p className="mt-2 text-sm text-zinc-500">{members.length} of 4 members · {squad.duration_days}-day squad · {squad.mission_tag || "Consistency"}</p>
           </header>
 
           <section className="surface-card mt-6 rounded-2xl p-5">
@@ -143,6 +152,30 @@ export default async function SquadsPage() {
             </div>
             <p className="mt-2 text-center font-mono text-3xl font-black tracking-[.28em] text-lime">{squad.invite_code}</p>
             <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            <WeeklyWrappedModal
+              squadName={squad.name}
+              missionTag={squad.mission_tag || "Consistency"}
+              members={members.map((member) => ({
+                userId: member.user_id,
+                name: profileMap.get(member.user_id)?.display_name || profileMap.get(member.user_id)?.username || "Squad member",
+              }))}
+              proofs={weeklyProofRows.map((proof) => ({
+                userId: proof.user_id,
+                proofDate: proof.proof_date,
+                respectCount: 0,
+                fireCount: 0,
+                lightningCount: 0,
+              }))}
+            />
+            {canManageDiscovery && (
+              <form action={updateSquadMissionTagAction} className="mt-4 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="squadId" value={squad.id} />
+                <select name="missionTag" defaultValue={squad.mission_tag || "Consistency"} className="min-h-10 flex-1 rounded-xl border border-zinc-700 bg-black/20 px-3 text-xs text-zinc-200">
+                  <option>Exam Grind</option><option>5AM Club</option><option>75 Hard</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
+                </select>
+                <button type="submit" className="min-h-10 rounded-xl border border-[#D95D39]/30 bg-[#D95D39]/10 px-3 text-xs font-bold text-[#F08A6B]">Save mission</button>
+              </form>
+            )}
             {canManageDiscovery && (
               <SquadDiscoveryControls
                 squadId={squad.id}

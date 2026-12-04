@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Camera, Flame, LockKeyhole, PlusCircle, ShieldCheck, Trophy, Users } from "lucide-react";
+import { Bell, Camera, Flame, LockKeyhole, PlusCircle, ShieldCheck, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
 import { SignOutButton } from "@/components/sign-out";
-import { DeadlineTicker, InviteButtons } from "@/components/squad-tools";
-import { NudgeAlertBanner, NudgeButton, SquadDiscoveryControls } from "@/components/squad-growth";
+import { DeadlineTicker } from "@/components/squad-tools";
+import { NudgeAlertBanner, SquadDiscoveryControls } from "@/components/squad-growth";
 import { StreakShareModal } from "@/components/share/StreakShareModal";
 import { MilestoneShareBar } from "@/components/share/MilestoneShareBar";
 import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
-import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
+import { InviteConversionCard } from "@/components/squad/InviteConversionCard";
+import { SquadPactCard } from "@/components/squad/SquadPactCard";
+import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
+import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
+import { WeeklySquadRecap } from "@/components/squad/WeeklySquadRecap";
+import { InAppReminderBanner } from "@/components/squad/InAppReminderBanner";
 import { InstallPromptBanner } from "@/components/pwa/InstallPromptBanner";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
@@ -32,6 +37,13 @@ type SquadMemberRow = {
   status: string;
   role: string;
   daily_deadline_hour: number;
+  agreed_to_pact: boolean;
+  agreed_at: string | null;
+  missed_yesterday: boolean;
+  comeback_count: number;
+  joined_at: string;
+  reminder_time: string;
+  reminders_enabled: boolean;
 };
 
 type SignedFeedItem = ProofFeedItem & {
@@ -188,7 +200,7 @@ export default async function DashboardPage({
 
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone").eq("user_id", user.id).maybeSingle(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone,reminder_time").eq("user_id", user.id).maybeSingle(),
     db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
@@ -213,9 +225,12 @@ export default async function DashboardPage({
   let nudgeSenderName = "";
 
   if (membership?.squad_id) {
+    const { error: missedRefreshError } = await db.rpc("refresh_squad_missed_yesterday", { p_squad_id: membership.squad_id });
+    if (missedRefreshError) console.warn("VOWLY comeback state could not refresh.", missedRefreshError);
+
     const [{ data: squadData }, { data: memberRows }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
-      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour").eq("squad_id", membership.squad_id).eq("status", "active"),
+      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled").eq("squad_id", membership.squad_id).eq("status", "active"),
     ]);
     squad = squadData as Squad | null;
     members = (memberRows ?? []) as SquadMemberRow[];
@@ -256,7 +271,15 @@ export default async function DashboardPage({
   });
 
   const rawEntries = ((rawFeed ?? []) as ProofFeedItem[]).filter((entry) => !squad || entry.squad_id === squad.id);
+  const { data: weeklyProofRows } = squad
+    ? await db.from("daily_proofs")
+        .select("id,user_id,proof_date,created_at,habit_title,is_comeback")
+        .eq("squad_id", squad.id)
+        .gte("proof_date", weekStartKey)
+        .lte("proof_date", today)
+    : { data: [] as { id: string; user_id: string; proof_date: string; created_at: string; habit_title: string; is_comeback: boolean }[] };
   const weeklyProofs = rawEntries.filter((entry) => entry.proof_date >= weekStartKey && entry.proof_date <= today);
+  const comebackProofIds = new Set((weeklyProofRows ?? []).filter((proof) => proof.is_comeback).map((proof) => proof.id));
   const { data: vouchRows } = rawEntries.length > 0
     ? await db.from("proof_vouches").select("proof_id,witness_id").in("proof_id", rawEntries.map((entry) => entry.id))
     : { data: [] as { proof_id: string; witness_id: string }[] };
@@ -271,9 +294,9 @@ export default async function DashboardPage({
       entry.squad_id === squad.id
     );
     const path = locked ? entry.preview_image_path : entry.image_path;
-    if (!path) return { ...entry, imageUrl: null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+    if (!path) return { ...entry, is_comeback: comebackProofIds.has(entry.id), imageUrl: null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
     const { data } = await db.storage.from("proof-images").createSignedUrl(path, 600);
-    return { ...entry, imageUrl: data?.signedUrl ?? null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+    return { ...entry, is_comeback: comebackProofIds.has(entry.id), imageUrl: data?.signedUrl ?? null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
   }));
 
   const todaysProofs = entries.filter((entry) => entry.proof_date === today);
@@ -305,6 +328,43 @@ export default async function DashboardPage({
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
   const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
+  const recapDays = Array.from({ length: 7 }, (_, index) => {
+    const date = addDaysToDateKey(weekStartKey, index);
+    const day = new Date(date + "T12:00:00.000Z");
+    return {
+      date,
+      label: new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day),
+    };
+  });
+  const expectedVows = members.reduce((sum, member) => {
+    const joinedKey = localDateKey(new Date(member.joined_at), timezone);
+    const elapsed = Math.floor((Date.parse(today + "T00:00:00Z") - Date.parse(joinedKey + "T00:00:00Z")) / 86400000) + 1;
+    return sum + Math.max(1, Math.min(7, elapsed));
+  }, 0);
+  const weeklyComebacks = (weeklyProofRows ?? []).filter((proof) => proof.is_comeback).length;
+  const activityEvents: SquadActivityEvent[] = [
+    ...(weeklyProofRows ?? []).map((proof) => {
+      const peer = peerMap.get(proof.user_id);
+      const name = peer?.display_name || peer?.username || "A teammate";
+      return {
+        id: "proof-" + proof.id,
+        kind: proof.is_comeback ? "comeback" as const : "checkin" as const,
+        title: proof.is_comeback ? name + " logged a Comeback Check-In" : name + " checked in",
+        detail: proof.habit_title || "Daily vow",
+        createdAt: proof.created_at,
+      };
+    }),
+    ...members.filter((member) => member.agreed_at).map((member) => {
+      const peer = peerMap.get(member.user_id);
+      return {
+        id: "pact-" + member.user_id,
+        kind: "pact" as const,
+        title: (peer?.display_name || peer?.username || "A teammate") + " signed the Squad Pact",
+        detail: "Squad Commitment Agreement",
+        createdAt: member.agreed_at as string,
+      };
+    }),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
   const weekTracker = Array.from({ length: 7 }, (_, index) => {
     const key = addDaysToDateKey(weekStartKey, index);
     const day = new Date(key + "T12:00:00.000Z");
@@ -411,35 +471,71 @@ export default async function DashboardPage({
 
       {squad ? (
         <>
+          <InAppReminderBanner
+            enabled={preferences?.reminders_enabled === true}
+            reminderTime={preferences?.reminder_time || "20:00"}
+            completed={mineToday}
+          />
+          <div className="rounded-xl border border-[#D95D39]/15 bg-[#FAF9F6] px-3 py-2.5 text-[10px] font-semibold text-[#A84123]">
+            Resilience Rule · Teammate off-days never reset your personal streak.
+          </div>
+          {myMembership?.missed_yesterday && (
+            <section className="rounded-[22px] border border-[#D95D39]/20 bg-[#FAF9F6] p-5 text-[#111315]">
+              <p className="text-[10px] font-bold tracking-[.16em] text-[#A84123]">COMEBACK CHECK-IN</p>
+              <h2 className="mt-2 text-lg font-extrabold">Welcome back · One off day does not erase your progress.</h2>
+              <p className="mt-2 text-xs leading-6 text-[#525866]">Show up today to log a Comeback Check-In and keep your momentum moving forward.</p>
+              <Link href={mineToday ? "#home-feed" : "/verify"} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b">
+                {mineToday ? "Today's comeback is recorded" : "Log Today's Comeback Check-In"}
+              </Link>
+            </section>
+          )}
+          {!myMembership?.agreed_to_pact && (
+            <SquadPactCard
+              squadId={squad.id}
+              squadName={squad.name}
+              durationDays={squad.charter_duration_days || squad.duration_days}
+              weeklyTarget={squad.charter_weekly_target || 6}
+              promise={squad.charter_promise || "One person's bad day never erases everyone else's streak. We focus on bounce-back speed."}
+              members={members.map((member) => ({
+                userId: member.user_id,
+                name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
+                habit: member.habit_title,
+                agreed: member.agreed_to_pact,
+              }))}
+              currentUserSigned={Boolean(myMembership?.agreed_to_pact)}
+            />
+          )}
           {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? membership?.daily_deadline_hour ?? 23} completed={mineToday} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
-
+          <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
+          <WeeklySquadRecap
+            squadName={squad.name}
+            days={recapDays}
+            members={members.map((member) => ({
+              userId: member.user_id,
+              name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
+            }))}
+            proofs={(weeklyProofRows ?? []).map((proof) => ({
+              userId: proof.user_id,
+              proofDate: proof.proof_date,
+              isComeback: proof.is_comeback,
+            }))}
+            expectedVows={expectedVows}
+            comebackCount={weeklyComebacks}
+          />
           <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
 
           {pendingMembers.length > 0 && (
             <section className="surface-card rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">KEEP THE CIRCLE MOVING</p>
-                <span className="text-[9px] text-amber">{pendingMembers.length} pending</span>
+                <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">SUPPORT YOUR SQUADMATES</p>
+                <span className="text-[9px] text-amber">{pendingMembers.length} awaiting today's vow</span>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 space-y-3">
                 {pendingMembers.map((member) => (
-                  <div key={member.id} className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-2.5 py-2">
-                    <span className="max-w-[120px] truncate text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</span>
-                    <div className="flex items-center gap-2">
-                      <NudgeButton recipientId={member.user_id} />
-                      <LastCallCardModal
-                        squadName={squad.name}
-                        squadCode={squad.invite_code}
-                        streak={squad.squad_streak}
-                        targetUsername={peerMap.get(member.user_id)?.username || "teammate"}
-                        targetName={peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}
-                        members={members.map((item) => ({
-                          username: peerMap.get(item.user_id)?.username || "member",
-                          displayName: peerMap.get(item.user_id)?.display_name || peerMap.get(item.user_id)?.username || "Squad member",
-                          checkedIn: todaysProofs.some((proof) => proof.user_id === item.user_id),
-                        }))}
-                      />
-                    </div>
+                  <div key={member.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
+                    <p className="text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</p>
+                    <p className="mt-1 text-[9px] text-zinc-500">{member.missed_yesterday ? "A gentle return is always welcome." : member.habit_title}</p>
+                    <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} />
                   </div>
                 ))}
               </div>
@@ -494,7 +590,13 @@ export default async function DashboardPage({
               <PlusCircle size={19} className="text-lime" />
             </div>
             <p className="mt-2 text-xs leading-5 text-zinc-500">Invite people you trust. Squads stay small so everyone can be seen.</p>
-            <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            <InviteConversionCard
+              code={squad.invite_code}
+              squadName={squad.name}
+              inviteOpens={squad.invite_link_opens || 0}
+              inviteConversions={squad.invite_conversions || 0}
+              showMetrics={myMembership?.role === "owner"}
+            />
             <WeeklyWrappedModal
               squadName={squad.name}
               missionTag={squad.mission_tag || "Consistency"}
@@ -533,8 +635,16 @@ export default async function DashboardPage({
                 </select>
               </label>
               <input name="habit" required minLength={3} maxLength={120} placeholder="Your daily habit" className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm outline-none focus:border-lime/40" />
+              <label className="block text-[10px] text-zinc-500">Weekly consistency target
+                <select name="charterWeeklyTarget" defaultValue="6" className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white">
+                  <option value="5">5 of 7 days</option><option value="6">6 of 7 days</option><option value="7">Every day</option>
+                </select>
+              </label>
+              <label className="block text-[10px] text-zinc-500">Shared resilience promise
+                <textarea name="charterPromise" rows={3} maxLength={280} defaultValue="One person's bad day never erases everyone else's streak. We focus on bounce-back speed." className="mt-1 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-xs leading-5 text-white" />
+              </label>
               <label className="block text-[10px] text-zinc-500">Daily check-in deadline <select name="deadline" defaultValue="23" className="ml-2 rounded-lg border border-white/10 bg-black/30 p-2 text-sm text-white">{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}</select></label>
-              <button className="w-full rounded-xl bg-lime py-3.5 text-sm font-extrabold text-black">Create squad</button>
+              <button className="w-full rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] py-3.5 text-sm font-extrabold text-white">Create squad</button>
             </form>
           </div>
           <div className="surface-card rounded-2xl p-5">

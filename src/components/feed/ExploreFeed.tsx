@@ -93,7 +93,7 @@ export function ExploreFeed({
       setLiveEntries(signed);
       setLiveMessage("");
     }
-  }, []);
+  }, [guest]);
 
   useEffect(() => {
     if (!mounted) return;

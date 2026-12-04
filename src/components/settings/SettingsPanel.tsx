@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import {
   Camera,
   Check,
+  Download,
   Eye,
   EyeOff,
   LockKeyhole,
+  Loader2,
   Save,
   ShieldCheck,
 } from "lucide-react";
@@ -116,6 +118,9 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
+  const [exportError, setExportError] = useState("");
   const [mounted, setMounted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -213,6 +218,44 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
       setError(cause instanceof Error ? cause.message : "Your profile could not be saved.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportMyData() {
+    if (exporting) return;
+    if (!userId) {
+      setExportError("Your session could not be verified. Sign in again and retry.");
+      setExportMessage("");
+      return;
+    }
+
+    setExporting(true);
+    setExportError("");
+    setExportMessage("");
+    try {
+      const db = createClient();
+      const { data, error: exportFailure } = await db.rpc("export_my_vowly_data");
+      if (exportFailure) throw exportFailure;
+      if (!data || typeof data !== "object") {
+        throw new Error("The data export returned an unexpected response. Please retry.");
+      }
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const date = new Date().toISOString().slice(0, 10);
+      anchor.href = objectUrl;
+      anchor.download = "vowly-personal-data-" + date + ".json";
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setExportMessage("Your personal data export has been prepared on this device.");
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : "Your data export could not be prepared. Please retry.");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -399,6 +442,31 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
             description="Show the live countdown in the desktop context panel."
           />
         </div>
+      </section>
+
+      <section className="surface-card rounded-2xl p-5 sm:p-6">
+        <div className="flex items-center gap-2">
+          <div className="rounded-lg bg-[#15803D]/[0.09] p-2 text-[#15803D]"><Download size={17} /></div>
+          <div>
+            <h2 className="text-sm font-bold">Download your data</h2>
+            <p className="mt-0.5 text-[11px] text-zinc-500">Keep a personal copy of your VOWLY records.</p>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-6 text-[#525866]">
+          Export your profile, preferences, squad memberships, daily vows, proof records, milestones, messages you sent or received, and account activity as a JSON file. Other members&apos; private profiles and records are not included.
+        </p>
+        <button
+          type="button"
+          onClick={() => void exportMyData()}
+          disabled={exporting}
+          className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#15803D]/25 bg-[#15803D]/[0.08] px-4 py-3 text-xs font-bold text-[#166534] transition hover:bg-[#15803D]/[0.13] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
+        >
+          {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+          {exporting ? "Preparing your export…" : "Download my data"}
+        </button>
+        {exportMessage && <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-[#15803D]/20 bg-[#15803D]/[0.06] px-3 py-2.5 text-xs text-[#166534]">{exportMessage}</p>}
+        {exportError && <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/[0.05] px-3 py-2.5 text-xs text-red-700">{exportError}</p>}
+        <p className="mt-3 text-[10px] leading-5 text-[#626A75]">Proof image files are not embedded in the JSON. The export includes the image references stored with your own proofs.</p>
       </section>
 
       <section id="daily-reminders" className="surface-card rounded-2xl p-5">

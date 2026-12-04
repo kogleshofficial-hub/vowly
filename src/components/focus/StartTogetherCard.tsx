@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, Focus, Users, X } from "lucide-react";
+import { CheckCircle2, Focus, Users, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -22,7 +22,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   const [sessions, setSessions] = useState<Session[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [open, setOpen] = useState(false);
-  const [activity, setActivity] = useState("20-minute focus session");
+  const [activity, setActivity] = useState(habitTitle || "20-minute focus session");
   const [duration, setDuration] = useState(20);
   const [scope, setScope] = useState<"squad" | "open_community">("open_community");
   const [goal, setGoal] = useState("");
@@ -44,8 +44,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   useEffect(() => {
     let active = true;
     let channel: RealtimeChannel | null = null;
-    setMounted(true);
-    setNow(Date.now());
+    const frame = window.requestAnimationFrame(() => { setMounted(true); setNow(Date.now()); });
     const tick = window.setInterval(() => { if (active) setNow(Date.now()); }, 1000);
     void load();
     const db = createClient();
@@ -53,7 +52,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
       .on("postgres_changes", { event: "*", schema: "public", table: "focus_sessions" }, () => { if (active) void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "focus_session_participants" }, () => { if (active) void load(); })
       .subscribe();
-    return () => { active = false; window.clearInterval(tick); if (channel) void db.removeChannel(channel); };
+    return () => { active = false; window.cancelAnimationFrame(frame); window.clearInterval(tick); if (channel) void db.removeChannel(channel); };
   }, [load, squadId]);
 
   const mine = participants.find((participant) => participant.user_id === userId && !participant.left_at);
@@ -135,7 +134,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
         <div className="mt-3 flex items-center gap-2"><Users size={13} className="text-[#7E8591]" /><span className="text-[10px] text-[#525866]">{roster.length} focused</span></div>
         <div className="mt-2 flex flex-wrap gap-2">{roster.map((person) => <span key={person.id} className="rounded-full border border-[#111315]/10 bg-white px-2.5 py-1 text-[9px] text-[#525866]"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />{person.user_id === userId ? "You" : "Member"}{person.personal_goal ? " · " + person.personal_goal : ""}</span>)}</div>
         {roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">Solo focus counts. Others can join while this session is active.</p>}
-        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="rounded-lg border-b-[3px] border-[#A84123] bg-[#D95D39] px-3 py-2 text-[10px] font-extrabold text-white"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today's Vow Now</button>}</div>
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="rounded-lg border-b-[3px] border-[#A84123] bg-[#D95D39] px-3 py-2 text-[10px] font-extrabold text-white"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today&apos;s Vow Now</button>}</div>
       </div>}
       {!activeSession && !open && sessions.length > 0 && <div className="mt-3 space-y-2">{sessions.slice(0,2).map((session) => <div key={session.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF9F6] p-3"><div className="min-w-0"><p className="truncate text-[10px] font-bold">{session.activity_title}</p><p className="text-[9px] text-[#7E8591]">{session.duration_minutes}m · {session.room_scope === "squad" ? "Squad" : "Community"} session</p></div><button type="button" onClick={() => void join(session.id)} disabled={busy} className="rounded-lg border border-[#D95D39]/25 bg-white px-3 py-2 text-[9px] font-bold text-[#A84123]">Join Session</button></div>)}</div>}
       {error && <p role="alert" className="mt-2 text-[9px] text-red-700">{error}</p>}

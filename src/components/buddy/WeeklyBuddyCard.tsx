@@ -83,8 +83,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   useEffect(() => {
     let active = true;
     let channel: RealtimeChannel | null = null;
-    const frame = window.requestAnimationFrame(() => setMounted(true));
-    void load();
+    const frame = window.requestAnimationFrame(() => { setMounted(true); void load(); });
     const db = createClient();
     channel = db.channel("weekly-buddy-" + squadId + "-" + userId)
       .on("postgres_changes", { event: "*", schema: "public", table: "squad_buddies", filter: "squad_id=eq." + squadId }, () => { if (active) void load(); })

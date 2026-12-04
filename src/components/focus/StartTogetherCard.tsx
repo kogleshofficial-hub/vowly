@@ -82,10 +82,12 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
 
   async function join(sessionId: string) {
     setBusy(true); setError("");
-    const { error: joinError } = await createClient().from("focus_session_participants").upsert({
-      session_id: sessionId, user_id: userId, personal_goal: goal.trim() || null, left_at: null,
-    }, { onConflict: "session_id,user_id" });
-    if (joinError) setError(joinError.message);
+    const db = createClient();
+    const { data: existing } = await db.from("focus_session_participants").select("id").eq("session_id", sessionId).eq("user_id", userId).maybeSingle();
+    const result = existing
+      ? await db.from("focus_session_participants").update({ left_at: null, personal_goal: goal.trim() || null }).eq("id", existing.id)
+      : await db.from("focus_session_participants").insert({ session_id: sessionId, user_id: userId, personal_goal: goal.trim() || null });
+    if (result.error) setError(result.error.message);
     else await load();
     setBusy(false);
   }
@@ -129,10 +131,11 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
       </div>}
       {activeSession && <div className="mt-4 rounded-xl bg-[#FAF9F6] p-3">
         <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold tracking-wider text-[#A84123]">LIVE FOCUS · {activeSession.room_scope === "squad" ? "SQUAD" : "COMMUNITY"}</p><p className="mt-1 text-sm font-bold">{activeSession.activity_title}</p></div><span className="font-mono text-2xl font-bold tabular-nums">{timer}</span></div>
+        {!mine && <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#D95D39]/15 bg-white p-2.5"><p className="text-[10px] text-[#525866]">A member is starting a {activeSession.duration_minutes}-minute focus session. Want to join?</p><button type="button" onClick={() => void join(activeSession.id)} disabled={busy} className="shrink-0 rounded-lg bg-[#D95D39] px-3 py-2 text-[9px] font-bold text-white">Join Session</button></div>}
         <div className="mt-3 flex items-center gap-2"><Users size={13} className="text-[#7E8591]" /><span className="text-[10px] text-[#525866]">{roster.length} focused</span></div>
         <div className="mt-2 flex flex-wrap gap-2">{roster.map((person) => <span key={person.id} className="rounded-full border border-[#111315]/10 bg-white px-2.5 py-1 text-[9px] text-[#525866]"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />{person.user_id === userId ? "You" : "Member"}{person.personal_goal ? " · " + person.personal_goal : ""}</span>)}</div>
         {roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">Solo focus counts. Others can join while this session is active.</p>}
-        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="rounded-lg border-b-[3px] border-[#A84123] bg-[#D95D39] px-3 py-2 text-[10px] font-extrabold text-white"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today's Vow Now</button>}</div>
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="rounded-lg border-b-[3px] border-[#A84123] bg-[#D95D39] px-3 py-2 text-[10px] font-extrabold text-white"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today's Vow Now</button>}</div>
       </div>}
       {!activeSession && !open && sessions.length > 0 && <div className="mt-3 space-y-2">{sessions.slice(0,2).map((session) => <div key={session.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF9F6] p-3"><div className="min-w-0"><p className="truncate text-[10px] font-bold">{session.activity_title}</p><p className="text-[9px] text-[#7E8591]">{session.duration_minutes}m · {session.room_scope === "squad" ? "Squad" : "Community"} session</p></div><button type="button" onClick={() => void join(session.id)} disabled={busy} className="rounded-lg border border-[#D95D39]/25 bg-white px-3 py-2 text-[9px] font-bold text-[#A84123]">Join Session</button></div>)}</div>}
       {error && <p role="alert" className="mt-2 text-[9px] text-red-700">{error}</p>}

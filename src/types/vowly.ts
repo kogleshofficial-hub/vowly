@@ -29,6 +29,7 @@ export interface VowlyPreferences {
   daily_deadline_hour: number;
   reminders_enabled: boolean;
   timezone?: string;
+  reminder_time?: string;
 }
 
 export interface VowlyProfileSettings {

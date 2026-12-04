@@ -16,6 +16,10 @@ import { beginInstantDemoSession, endInstantDemoSession } from "@/lib/demoSessio
 
 function inviteDestination() {
   const params = new URLSearchParams(window.location.search);
+  const resilienceCode = params.get("resilience_invite");
+  if (resilienceCode && /^[a-z0-9]{6}$/i.test(resilienceCode)) {
+    return "/invite/" + encodeURIComponent(resilienceCode.toUpperCase()) + "/accept";
+  }
   const duelCode = params.get("duel");
   if (duelCode && /^[a-z0-9]{6}$/i.test(duelCode)) {
     return "/duel/" + encodeURIComponent(duelCode.toUpperCase()) + "/accept";

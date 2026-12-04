@@ -82,10 +82,6 @@ export function QuickCheckInSheet({
   }, [open]);
 
   useEffect(() => {
-    setIsPublic(defaultPublic);
-  }, [defaultPublic]);
-
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(""), 4200);
     return () => window.clearTimeout(timer);

@@ -318,7 +318,7 @@ export function ExploreFeed({
             </div>
           ) : (
             <div className="mt-4 space-y-5">
-              {archiveEntries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
+              {archiveEntries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} guest={guest} />)}
             </div>
           )}
 

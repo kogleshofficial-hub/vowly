@@ -27,6 +27,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   const [inbox, setInbox] = useState<Ping[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pingSent, setPingSent] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [error, setError] = useState("");
 
@@ -93,7 +94,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   }, [load, squadId, userId]);
 
   async function sendPing() {
-    if (!pairing || busy) return;
+    if (!pairing || busy || pingSent) return;
     setBusy(true); setError("");
     const db = createClient();
     const { data: { user } } = await db.auth.getUser();
@@ -102,6 +103,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       squad_id: squadId, sender_id: user.id, recipient_id: pairing.buddy_id, prompt_text: "You good?",
     });
     if (insertError) setError(insertError.message);
+    else setPingSent(true);
     setBusy(false);
   }
 
@@ -140,7 +142,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
           <p className="text-[10px] font-bold text-[#525866]">Your Buddy This Week · {mounted ? buddyName : "Loading buddy"}</p>
           <p className="mt-1 truncate text-[10px] text-[#7E8591]">{buddyHabit} · {checkedIn ? "Checked in" + (mounted && checkedAt ? " · " + new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "Quiet today"}</p>
         </div>
-        {pairing && !checkedIn && <button type="button" onClick={() => void sendPing()} disabled={busy} className="rounded-lg border border-[#D95D39]/25 bg-[#FDF3EF] px-3 py-2 text-[10px] font-bold text-[#A84123] disabled:opacity-50"><MessageCircle size={12} className="mr-1 inline" />{busy ? "Sending" : "You good?"}</button>}
+        {pairing && !checkedIn && <button type="button" onClick={() => void sendPing()} disabled={busy || pingSent} className="rounded-lg border border-[#D95D39]/25 bg-[#FDF3EF] px-3 py-2 text-[10px] font-bold text-[#A84123] disabled:opacity-50"><MessageCircle size={12} className="mr-1 inline" />{busy ? "Sending" : pingSent ? "Sent privately" : "You good?"}</button>}
         <details className="relative">
           <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-[#111315]/10 bg-white px-2.5 py-2 text-[9px] font-semibold text-[#525866]"><Settings2 size={12} /> Buddy Options</summary>
           <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-[#111315]/10 bg-white p-3 shadow-xl">

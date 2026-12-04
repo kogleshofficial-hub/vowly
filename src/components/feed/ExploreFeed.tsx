@@ -31,12 +31,14 @@ export function ExploreFeed({
   entries,
   archiveEntries: initialArchiveEntries,
   currentUserId,
+  guest = false,
   liveError,
   archiveError,
 }: {
   entries: ProofFeedItem[];
   archiveEntries: ProofFeedItem[];
   currentUserId: string;
+  guest?: boolean;
   liveError?: string;
   archiveError?: string;
 }) {
@@ -60,7 +62,7 @@ export function ExploreFeed({
       setMounted(true);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [guest]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -70,7 +72,7 @@ export function ExploreFeed({
 
   const refreshLive = useCallback(async (active: () => boolean = () => true) => {
     const db = createClient();
-    const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
+    const { data, error } = await db.rpc(guest ? "get_public_discovery_feed" : "get_vowly_public_proof_feed", {
       p_since: "1970-01-01T00:00:00.000Z",
       p_before: null,
       p_search: null,
@@ -83,7 +85,10 @@ export function ExploreFeed({
       return;
     }
 
-    const signed = await attachSignedImages((data ?? []) as ProofFeedItem[]);
+    const rows = (data ?? []) as ProofFeedItem[];
+    const signed = guest
+      ? rows.map((entry) => ({ ...entry, imageUrl: null, locked: false }))
+      : await attachSignedImages(rows);
     if (active()) {
       setLiveEntries(signed);
       setLiveMessage("");
@@ -96,25 +101,28 @@ export function ExploreFeed({
     const db = createClient();
     const isActive = () => active;
 
-    const channel = db
-      .channel("vowly-public-explore-" + currentUserId)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "daily_proofs",
-          filter: "is_public=eq.true",
-        },
-        () => {
-          void refreshLive(isActive);
-        },
-      )
-      .subscribe((status) => {
-        if (status === "CHANNEL_ERROR" && active) {
-          setLiveMessage("Live updates are reconnecting. The feed will keep checking for new public vows.");
-        }
-      });
+    let channel: ReturnType<typeof db.channel> | null = null;
+    if (!guest) {
+      channel = db
+        .channel("vowly-public-explore-" + currentUserId)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "daily_proofs",
+            filter: "is_public=eq.true",
+          },
+          () => {
+            void refreshLive(isActive);
+          },
+        )
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR" && active) {
+            setLiveMessage("Live updates are reconnecting. The feed will keep checking for new public vows.");
+          }
+        });
+    }
 
     const initialRefresh = window.setTimeout(() => void refreshLive(isActive), 0);
     const poll = window.setInterval(() => {
@@ -130,9 +138,9 @@ export function ExploreFeed({
       window.clearTimeout(initialRefresh);
       window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisibility);
-      void db.removeChannel(channel);
+      if (channel) void db.removeChannel(channel);
     };
-  }, [currentUserId, mounted, refreshLive]);
+  }, [currentUserId, guest, mounted, refreshLive]);
 
   const visibleLive = useMemo(() => {
     const currentTime = mounted ? now : 0;
@@ -157,7 +165,7 @@ export function ExploreFeed({
 
     try {
       const db = createClient();
-      const { data, error } = await db.rpc("get_vowly_public_proof_feed", {
+      const { data, error } = await db.rpc(guest ? "get_public_discovery_feed" : "get_vowly_public_proof_feed", {
         p_since: null,
         p_before: "1970-01-01T00:00:00.000Z",
         p_search: archiveSearch.trim() || null,
@@ -166,7 +174,10 @@ export function ExploreFeed({
       });
       if (error) throw error;
 
-      const signed = await attachSignedImages((data ?? []) as ProofFeedItem[]);
+      const rows = (data ?? []) as ProofFeedItem[];
+      const signed = guest
+        ? rows.map((entry) => ({ ...entry, imageUrl: null, locked: false }))
+        : await attachSignedImages(rows);
       setArchiveEntries((current) => offset === 0 ? signed : [...current, ...signed]);
       setArchiveOffset(offset + signed.length);
       setArchiveHasMore(signed.length === ARCHIVE_PAGE_SIZE);
@@ -180,6 +191,15 @@ export function ExploreFeed({
 
   return (
     <section className="mt-6">
+      {guest && (
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#D95D39]/20 bg-[#D95D39]/[0.05] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-bold text-[#A84123]">A public window into real progress</p>
+            <p className="mt-1 text-[11px] leading-5 text-[#525866]">Browse check-ins shared by members. Sign in to support someone or start your own squad.</p>
+          </div>
+          <Link href="/auth" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#D95D39] px-4 py-2 text-xs font-bold text-white">Join VOWLY</Link>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">PUBLIC DISCOVERY</p>
@@ -246,12 +266,12 @@ export function ExploreFeed({
                 <Sparkles size={25} className="mx-auto text-[#D95D39]" />
                 <h3 className="mt-3 text-base font-bold">No public vows posted in the last 24 hours yet.</h3>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-zinc-500">Be the first to seal today&apos;s vow. Your post will appear here only when you choose to share it publicly.</p>
-                <Link href="/verify" className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">Check In Now</Link>
+                <Link href={guest ? "/auth" : "/verify"} className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">{guest ? "Join VOWLY" : "Check In Now"}</Link>
               </div>
             )
           ) : (
             <div className="mt-5 space-y-5">
-              {visibleLive.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} />)}
+              {visibleLive.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={currentUserId} guest={guest} />)}
             </div>
           )}
         </div>

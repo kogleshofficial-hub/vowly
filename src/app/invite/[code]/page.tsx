@@ -43,9 +43,7 @@ export default async function ResilienceInvitePage({
   if (error || !invite) notFound();
 
   const full = invite.open_spots <= 0;
-  const acceptHref = authData.user
-    ? "/invite/" + encodeURIComponent(code) + "/accept"
-    : "/auth?resilience_invite=" + encodeURIComponent(code);
+  const acceptHref = "/auth?resilience_invite=" + encodeURIComponent(code);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#FAF9F6] px-4 py-10 text-[#111315]">
@@ -107,14 +105,24 @@ export default async function ResilienceInvitePage({
             {errorCode === "full" && <p role="alert" className="mt-4 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.06] p-3 text-xs text-[#A84123]">This squad is currently full. Ask the inviter when a place becomes available.</p>}
             {errorCode === "unavailable" && <p role="alert" className="mt-4 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.06] p-3 text-xs text-[#A84123]">This invite is no longer available.</p>}
 
-            <Link
-              href={full ? "/" : acceptHref}
-              aria-disabled={full}
-              className={"mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] px-4 py-3 text-sm font-extrabold text-white transition " + (full ? "pointer-events-none bg-[#B5ADA5]" : "bg-[#D95D39] active:translate-y-[2px] active:border-b")}
-            >
-              {full ? "Squad is full" : "Accept Invite & Join Squad"}
-              {!full && <ArrowRight size={16} strokeWidth={1.75} />}
-            </Link>
+            {full ? (
+              <div aria-disabled="true" className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#B5ADA5] px-4 py-3 text-sm font-extrabold text-white">
+                Squad is full
+              </div>
+            ) : authData.user ? (
+              <form action={"/invite/" + encodeURIComponent(code) + "/accept"} method="post">
+                <button type="submit" className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-sm font-extrabold text-white transition active:translate-y-[2px] active:border-b">
+                  Accept Invite & Join Squad <ArrowRight size={16} strokeWidth={1.75} />
+                </button>
+              </form>
+            ) : (
+              <Link
+                href={acceptHref}
+                className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-sm font-extrabold text-white transition active:translate-y-[2px] active:border-b"
+              >
+                Accept Invite & Join Squad <ArrowRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
             <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[9px] leading-5 text-[#868C98]">
               <CheckCircle2 size={12} strokeWidth={1.75} /> Your proof photos stay inside your squad unless you choose otherwise.
             </p>

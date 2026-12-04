@@ -12,6 +12,8 @@ const createInput = z.object({
   habit: z.string().trim().min(3).max(120),
   deadline: z.coerce.number().int().min(0).max(23),
   missionTag: z.enum(missionTags).default("Consistency"),
+  charterWeeklyTarget: z.coerce.number().int().min(4).max(7).default(6),
+  charterPromise: z.string().trim().min(12).max(280).default("One person's bad day never erases everyone else's streak. We focus on bounce-back speed."),
 });
 const joinInput = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/),
@@ -25,12 +27,14 @@ export async function createSquadAction(form: FormData): Promise<void> {
   if (!db) redirect("/dashboard?error=Database%20is%20not%20configured");
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
-  const { error } = await db.rpc("create_squad_with_owner", {
+  const { error } = await db.rpc("create_squad_with_charter", {
     p_name: parsed.data.name,
     p_duration: parsed.data.duration,
     p_habit: parsed.data.habit,
     p_deadline: parsed.data.deadline,
     p_mission_tag: parsed.data.missionTag,
+    p_charter_weekly_target: parsed.data.charterWeeklyTarget,
+    p_charter_promise: parsed.data.charterPromise,
   });
   if (error) redirect("/dashboard?error=" + encodeURIComponent(error.message));
   revalidatePath("/dashboard");

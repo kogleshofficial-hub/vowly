@@ -16,7 +16,7 @@
   --vowly-sand: #EAE7E0;
   --vowly-ink: #111315;
   --vowly-slate: #4E545F;
-  --vowly-ash: #7E8591;
+  --vowly-ash: #626A75;
   --vowly-line: rgba(17, 19, 21, 0.09);
   --vowly-brand: #D95D39;
   --vowly-brand-dark: #A84123;
@@ -130,7 +130,7 @@ button.bg-lime:disabled { border-bottom-width: 1px; filter: saturate(.45); }
 .text-zinc-50, .text-zinc-100 { color: #111315 !important; }
 .text-zinc-200, .text-zinc-300 { color: #303640 !important; }
 .text-zinc-400, .text-zinc-500 { color: #4E545F !important; }
-.text-zinc-600, .text-zinc-700 { color: #7E8591 !important; }
+.text-zinc-600, .text-zinc-700 { color: #626A75 !important; }
 
 .skeleton { position: relative; overflow: hidden; background: #F2F0EB; }
 .skeleton::after {
@@ -143,7 +143,7 @@ button.bg-lime:disabled { border-bottom-width: 1px; filter: saturate(.45); }
 .story-ring-pending { border: 2px dashed #D95D39; padding: 3px; }
 
 input, textarea, select { color: #111315; }
-input::placeholder, textarea::placeholder { color: #7E8591; opacity: 1; }
+input::placeholder, textarea::placeholder { color: #626A75; opacity: 1; }
 
 @keyframes scan {
   0% { transform: translateY(-100%); opacity: 0; }

@@ -38,6 +38,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       db.from("squad_buddies").select("id,buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).eq("week_start_date", weekStartDate).maybeSingle(),
       db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at").eq("recipient_id", userId).is("reply_text", null).order("created_at", { ascending: false }).limit(2),
     ]);
+    const roster = (memberRows ?? []) as Member[];
     const rosterIds = roster.map((member) => member.user_id);
     const { data: peerRows } = rosterIds.length
       ? await db.from("squad_peer_profiles").select("user_id,username,display_name").in("user_id", rosterIds)
@@ -82,7 +83,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   useEffect(() => {
     let active = true;
     let channel: RealtimeChannel | null = null;
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
     void load();
     const db = createClient();
     channel = db.channel("weekly-buddy-" + squadId + "-" + userId)
@@ -90,7 +91,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       .on("postgres_changes", { event: "*", schema: "public", table: "buddy_pings" }, () => { if (active) void load(); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "daily_proofs", filter: "squad_id=eq." + squadId }, () => { if (active) void load(); })
       .subscribe();
-    return () => { active = false; if (channel) void db.removeChannel(channel); };
+    return () => { active = false; window.cancelAnimationFrame(frame); if (channel) void db.removeChannel(channel); };
   }, [load, squadId, userId]);
 
   async function sendPing() {

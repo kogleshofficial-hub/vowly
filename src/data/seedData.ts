@@ -10,6 +10,8 @@ export const DEFAULT_PREFERENCES: VowlyPreferences = {
   show_deadline_countdown: true,
   daily_deadline_hour: 23,
   reminders_enabled: false,
+  reminder_time: "20:00",
+  timezone: "UTC",
 };
 
 export const HABIT_SUGGESTIONS = [

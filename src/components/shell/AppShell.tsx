@@ -51,6 +51,14 @@ interface ConsistencyDay {
   checkedIn: boolean;
 }
 
+type InboxEntry = {
+  id: string;
+  kind: "nudge" | "note";
+  senderName: string;
+  message: string;
+  createdAt: string;
+};
+
 interface AppShellProps {
   children: ReactNode;
   user: UserSummary;
@@ -427,6 +435,7 @@ export function AppShell({
     notificationsOpen,
     setNotificationsOpen,
     profile,
+    userId,
   } = useVowlyStore();
   const liveUser = {
     ...user,
@@ -435,6 +444,96 @@ export function AppShell({
     avatarUrl: profile.avatarUrl,
     accent: profile.avatarAccent,
   };
+
+  const [inboxEvents, setInboxEvents] = useState<InboxEntry[]>([]);
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxError, setInboxError] = useState("");
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    let active = true;
+
+    async function loadInbox() {
+      setInboxLoading(true);
+      setInboxError("");
+      try {
+        if (!squad?.id || !userId) {
+          if (active) setInboxEvents([]);
+          return;
+        }
+
+        const db = createClient();
+        const [nudgesResult, notesResult] = await Promise.all([
+          db.from("squad_nudges")
+            .select("id,sender_id,created_at")
+            .eq("squad_id", squad.id)
+            .eq("recipient_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(8),
+          db.from("squad_encouragements")
+            .select("id,sender_id,message,created_at")
+            .eq("squad_id", squad.id)
+            .eq("recipient_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(8),
+        ]);
+        if (nudgesResult.error) throw nudgesResult.error;
+        if (notesResult.error) throw notesResult.error;
+
+        const nudges = nudgesResult.data ?? [];
+        const notes = notesResult.data ?? [];
+        const senderIds = Array.from(new Set([
+          ...nudges.map((entry) => entry.sender_id),
+          ...notes.map((entry) => entry.sender_id),
+        ]));
+
+        const peerMap = new Map<string, { username: string; display_name: string | null }>();
+        if (senderIds.length > 0) {
+          const { data: peers, error: peersError } = await db.from("squad_peer_profiles")
+            .select("user_id,username,display_name")
+            .in("user_id", senderIds);
+          if (peersError) throw peersError;
+          for (const peer of peers ?? []) {
+            peerMap.set(peer.user_id, { username: peer.username, display_name: peer.display_name });
+          }
+        }
+
+        const events: InboxEntry[] = [
+          ...nudges.map((entry) => {
+            const peer = peerMap.get(entry.sender_id);
+            return {
+              id: "nudge-" + entry.id,
+              kind: "nudge" as const,
+              senderName: peer?.display_name || peer?.username || "A teammate",
+              message: "sent you a check-in nudge.",
+              createdAt: entry.created_at,
+            };
+          }),
+          ...notes.map((entry) => {
+            const peer = peerMap.get(entry.sender_id);
+            return {
+              id: "note-" + entry.id,
+              kind: "note" as const,
+              senderName: peer?.display_name || peer?.username || "A teammate",
+              message: entry.message,
+              createdAt: entry.created_at,
+            };
+          }),
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8);
+
+        if (active) setInboxEvents(events);
+      } catch (cause) {
+        if (active) {
+          setInboxError(cause instanceof Error ? cause.message : "Recent squad activity could not be loaded.");
+        }
+      } finally {
+        if (active) setInboxLoading(false);
+      }
+    }
+
+    void loadInbox();
+    return () => { active = false; };
+  }, [notificationsOpen, squad?.id, userId]);
 
   useEffect(() => {
     let active = true;
@@ -475,11 +574,12 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setNotificationsOpen(true)}
-            aria-label="Open notifications"
+            aria-label="Open recent squad activity"
+            aria-expanded={notificationsOpen}
+            aria-controls="vowly-activity-drawer"
             className="relative flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] text-zinc-300"
           >
             <Bell size={17} />
-            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-lime" />
           </button>
         </div>
       </header>
@@ -589,7 +689,9 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setNotificationsOpen(true)}
-                aria-label="Open notifications"
+                aria-label="Open recent squad activity"
+                aria-expanded={notificationsOpen}
+                aria-controls="vowly-activity-drawer"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] text-zinc-400 hover:text-white"
               >
                 <Bell size={16} />
@@ -667,10 +769,17 @@ export function AppShell({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 24 }}
               transition={{ duration: 0.18 }}
-              className="fixed bottom-0 right-0 top-0 z-[60] w-full max-w-sm border-l border-white/[0.08] bg-[#111114] p-5 shadow-2xl"
+              id="vowly-activity-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vowly-activity-title"
+              className="fixed bottom-0 right-0 top-0 z-[60] w-full max-w-sm overflow-y-auto border-l border-[#111315]/[0.08] bg-white p-5 text-[#111315] shadow-2xl"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold">Notifications</h2>
+                <div>
+                  <p className="text-[9px] font-bold tracking-[0.16em] text-[#A84123]">YOUR SQUAD</p>
+                  <h2 id="vowly-activity-title" className="mt-1 text-base font-bold">Recent activity</h2>
+                </div>
                 <button
                   type="button"
                   onClick={() => setNotificationsOpen(false)}
@@ -680,12 +789,52 @@ export function AppShell({
                   <X size={17} />
                 </button>
               </div>
-              <div className="mt-8 rounded-2xl border border-white/[0.07] p-5 text-center">
-                <ShieldCheck size={24} className="mx-auto text-lime" />
-                <p className="mt-3 text-sm font-semibold">You are up to date</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-500">
-                  Squad activity and check-in status are shown in your workspace.
-                </p>
+              <div className="mt-6">
+                {inboxLoading ? (
+                  <div className="rounded-2xl border border-[#111315]/[0.08] bg-[#F7F6F2] p-5 text-center">
+                    <p className="text-sm font-semibold">Loading squad activity…</p>
+                  </div>
+                ) : inboxError ? (
+                  <div className="rounded-2xl border border-[#D95D39]/20 bg-[#D95D39]/[0.06] p-4">
+                    <p role="alert" className="text-xs leading-5 text-[#8F351E]">{inboxError}</p>
+                    <button type="button" onClick={() => setNotificationsOpen(false)} className="mt-3 text-xs font-semibold text-[#A84123]">Close and try again</button>
+                  </div>
+                ) : inboxEvents.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#111315]/[0.14] bg-[#F7F6F2] px-5 py-8 text-center">
+                    <ShieldCheck size={24} className="mx-auto text-[#15803D]" />
+                    <p className="mt-3 text-sm font-semibold">{squad ? "No direct messages yet" : "Your squad starts here"}</p>
+                    <p className="mt-1 text-xs leading-5 text-[#626A75]">
+                      {squad
+                        ? "Check-in nudges and supportive notes from your squad will appear here."
+                        : "Join or create a squad to receive check-in nudges and supportive notes."}
+                    </p>
+                    {!squad && <Link href="/squads" onClick={() => setNotificationsOpen(false)} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-[#D95D39] px-4 text-xs font-bold text-white">Explore squads</Link>}
+                  </div>
+                ) : (
+                  <ul className="space-y-3">
+                    {inboxEvents.map((event) => (
+                      <li key={event.id} className="rounded-2xl border border-[#111315]/[0.08] bg-[#FAF9F6] p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="rounded-full bg-[#D95D39]/[0.09] px-2 py-1 text-[8px] font-extrabold tracking-[0.10em] text-[#A84123]">
+                            {event.kind === "nudge" ? "CHECK-IN NUDGE" : "SUPPORT NOTE"}
+                          </span>
+                          <time className="shrink-0 text-[9px] text-[#626A75]" dateTime={event.createdAt}>
+                            {new Date(event.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                          </time>
+                        </div>
+                        <p className="mt-3 text-xs leading-5 text-[#303640]">
+                          <span className="font-bold text-[#111315]">{event.senderName}</span>{" "}
+                          {event.message}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {inboxEvents.length > 0 && (
+                  <Link href="/dashboard#home-feed" onClick={() => setNotificationsOpen(false)} className="mt-5 flex min-h-11 items-center justify-center rounded-xl border border-[#111315]/[0.10] bg-white text-xs font-semibold text-[#525866] transition hover:border-[#D95D39]/35 hover:text-[#A84123]">
+                    Open squad feed
+                  </Link>
+                )}
               </div>
             </motion.aside>
           </>

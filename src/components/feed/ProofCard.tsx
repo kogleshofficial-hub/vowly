@@ -230,11 +230,12 @@ export function ProofCard({
       </div>
 
       <div
-        className="group relative aspect-[4/5] overflow-hidden bg-[#09090B]"
+        className="group relative aspect-[4/5] overflow-hidden bg-[#09090B] viewfinder-frame"
         onDoubleClick={doubleTap}
         onTouchEnd={handleTouchEnd}
         aria-label={proof.locked ? "Locked squad proof preview" : "Proof photo"}
       >
+        <span className="viewfinder-brackets" aria-hidden="true" />
         {sample ? (
           <div className="absolute inset-0 flex flex-col justify-between overflow-hidden p-6 sm:p-8" style={{ background: look.background }}>
             <div className="flex items-center justify-between text-[9px] font-black tracking-[.22em] text-white/75">
@@ -322,7 +323,7 @@ export function ProofCard({
                 onClick={() => void react("respect")}
                 className={"inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition active:scale-95 disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/10 bg-[#F2F0EB] text-[#4E545F] hover:border-lime/30")}
               >
-                <span className="text-base">👏</span> Fist-bump <span className="font-mono text-[10px]">{counts.respect}</span>
+                <span className="text-base">🫡</span> Witnessed <span className="font-mono text-[10px]">{counts.respect}</span>
               </button>
               <button type="button" onClick={() => setCommentOpen((value) => !value)} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-zinc-500 hover:text-zinc-200">
                 <MessageCircle size={14} /> {proof.comment_count + Math.max(0, comments.length - (proof.recent_comments?.length ?? 0))} comments
@@ -330,9 +331,8 @@ export function ProofCard({
             </div>
             {proof.allowVouch && !sample && <div className="mt-3"><VouchButton proofId={proof.id} initialCount={proof.vouch_count ?? 0} initiallyVouched={Boolean(proof.vouched_by_me)} isOwnProof={ownProof} /></div>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={sample || busy} onClick={() => void react("fire")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.fire ? "border-orange-400/35 bg-orange-400/10 text-orange-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>🔥 Locked in <span className="ml-1 tabular-nums">{counts.fire}</span></button>
-              <button type="button" disabled={sample || busy} onClick={() => void react("lightning")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.lightning ? "border-sky-400/35 bg-sky-400/10 text-sky-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>⚡ Unstoppable <span className="ml-1 tabular-nums">{counts.lightning}</span></button>
-              <button type="button" disabled={sample || busy} onClick={() => void react("respect")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>💪 Respect</button>
+              <button type="button" disabled={sample || busy} onClick={() => void react("fire")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.fire ? "border-orange-400/35 bg-orange-400/10 text-orange-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>🔥 Locked In <span className="ml-1 tabular-nums">{counts.fire}</span></button>
+              <button type="button" disabled={sample || busy} onClick={() => void react("lightning")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.lightning ? "border-sky-400/35 bg-sky-400/10 text-sky-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>⚡ Early <span className="ml-1 tabular-nums">{counts.lightning}</span></button>
             </div>
             {(commentOpen || comments.length > 0) && (
               <div className="mt-4 border-t border-white/[0.06] pt-3">

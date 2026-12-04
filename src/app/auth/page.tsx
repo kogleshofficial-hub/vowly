@@ -56,6 +56,8 @@ export default function AuthPage() {
   const [messageKind, setMessageKind] = useState<"error" | "success">("error");
   const [mode, setMode] = useState<"signup" | "signin">("signin");
   const [mounted, setMounted] = useState(false);
+  const [confirmationPendingEmail, setConfirmationPendingEmail] = useState("");
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -143,6 +145,7 @@ export default function AuthPage() {
         if (error) throw error;
 
         if (!data.session) {
+          setConfirmationPendingEmail(cleanEmail);
           setMessageKind("success");
           setMessage("Account created. Check your email for the confirmation link before signing in.");
           return;
@@ -165,6 +168,32 @@ export default function AuthPage() {
       setMessage(messageFrom(error));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (!confirmationPendingEmail || resendingConfirmation) return;
+
+    setResendingConfirmation(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const next = inviteDestination();
+      const emailRedirectTo = window.location.origin + "/auth/callback?next=" + encodeURIComponent(next);
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: confirmationPendingEmail,
+        options: { emailRedirectTo },
+      });
+      if (error) throw error;
+
+      setMessageKind("success");
+      setMessage("A new confirmation link has been requested. Check your inbox and spam folder.");
+    } catch (error) {
+      setMessageKind("error");
+      setMessage(messageFrom(error));
+    } finally {
+      setResendingConfirmation(false);
     }
   }
 
@@ -305,6 +334,22 @@ export default function AuthPage() {
               <p role={messageKind === "error" ? "alert" : "status"} aria-live="polite" className={"mt-4 rounded-xl border px-3 py-3 text-xs leading-5 " + (messageKind === "error" ? "border-red-600/20 bg-red-50 text-red-800" : "border-[#15803D]/20 bg-[#DCFCE7] text-[#166534]")}>
                 {message}
               </p>
+            )}
+            {confirmationPendingEmail && (
+              <div className="mt-3 rounded-xl border border-[#111315]/[0.08] bg-[#FAF9F6] p-3">
+                <p className="text-[11px] leading-5 text-[#525866]">
+                  Waiting for the confirmation email sent to <strong className="break-all text-[#111315]">{confirmationPendingEmail}</strong>?
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void resendConfirmation()}
+                  disabled={resendingConfirmation || busy}
+                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D95D39]/25 bg-white px-3 text-xs font-bold text-[#A84123] transition hover:bg-[#D95D39]/[0.05] disabled:opacity-50"
+                >
+                  {resendingConfirmation ? <Loader2 size={14} className="animate-spin" /> : null}
+                  {resendingConfirmation ? "Requesting a new link…" : "Resend confirmation email"}
+                </button>
+              </div>
             )}
 
             <div className="mt-5 border-t border-[#111315]/[0.08] pt-4">

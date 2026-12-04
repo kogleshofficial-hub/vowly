@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-export async function GET(
+export async function POST(
   request: Request,
   { params }: { params: Promise<{ code: string }> },
 ) {

@@ -14,6 +14,7 @@ import {
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
 import { ACCENT_OPTIONS } from "@/data/seedData";
+import { createClient } from "@/lib/supabase/client";
 import type { AccentColor, VowlyPreferences } from "@/types/vowly";
 
 interface Props {
@@ -95,7 +96,7 @@ function Toggle({
 
 export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
   const router = useRouter();
-  const { profile, updateProfile } = useVowlyStore();
+  const { profile, updateProfile, userId } = useVowlyStore();
   const [form, setForm] = useState<FormState>(() => ({
     ...initialPreferences,
     username: initialUsername,
@@ -109,12 +110,19 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
     avatar_accent: profile.avatarAccent,
     show_deadline_countdown: profile.showDeadlineCountdown,
     reminders_enabled: profile.remindersEnabled,
+    reminder_time: initialPreferences.reminder_time || "20:00",
   }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [mounted, setMounted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (dirty) return;
@@ -132,6 +140,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         avatar_accent: profile.avatarAccent,
         show_deadline_countdown: profile.showDeadlineCountdown,
         reminders_enabled: profile.remindersEnabled,
+        reminder_time: initialPreferences.reminder_time || "20:00",
       });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -186,6 +195,15 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         remindersEnabled: form.reminders_enabled,
       });
 
+      const db = createClient();
+      const { error: reminderSaveError } = await db.from("profile_preferences")
+        .update({
+          reminder_time: form.reminder_time || "20:00",
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        })
+        .eq("user_id", userId);
+      if (reminderSaveError) throw reminderSaveError;
+
       setForm((current) => ({ ...current, username }));
       setDirty(false);
       setMessage("Profile updated");
@@ -195,6 +213,24 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
       setError(cause instanceof Error ? cause.message : "Your profile could not be saved.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function requestBrowserPermission() {
+    if (!mounted) return;
+    if (!("Notification" in window)) {
+      setMessage("Browser notifications are not supported here. The in-app reminder will still appear when you visit VOWLY.");
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        setMessage("Browser reminders are enabled for this browser.");
+      } else {
+        setMessage("Browser notifications are blocked. The in-app reminder will still appear when you visit VOWLY.");
+      }
+    } catch {
+      setMessage("Browser notifications could not be enabled. The in-app reminder remains available.");
     }
   }
 
@@ -365,7 +401,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         </div>
       </section>
 
-      <section className="surface-card rounded-2xl p-5">
+      <section id="daily-reminders" className="surface-card rounded-2xl p-5">
         <div className="flex items-center gap-2">
           <div className="rounded-lg bg-amber/[0.08] p-2 text-amber"><ShieldCheck size={17} /></div>
           <div>
@@ -385,13 +421,35 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
             ))}
           </select>
         </label>
+        <label className="mt-4 block text-xs font-semibold text-zinc-400">
+          Preferred reminder time
+          <select
+            value={form.reminder_time || "20:00"}
+            onChange={(event) => update("reminder_time", event.target.value)}
+            className="mt-2 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 py-3 text-sm text-[#111315] outline-none focus:border-[#D95D39]/50"
+          >
+            <option value="07:00">07:00 AM</option>
+            <option value="12:00">12:00 PM</option>
+            <option value="20:00">08:00 PM</option>
+            <option value="22:00">10:00 PM</option>
+          </select>
+        </label>
         <div className="mt-3 border-t border-white/[0.06]">
           <Toggle
             checked={form.reminders_enabled}
             onChange={(value) => update("reminders_enabled", value)}
-            label="Browser reminder"
-            description="A reminder can appear while this page is open and browser notifications are permitted. It does not run in the background."
+            label="Daily Check-In Reminder"
+            description="Show an in-app reminder after this time when you visit VOWLY. Browser reminders work while the app is open."
           />
+          {mounted && (
+            <button
+              type="button"
+              onClick={() => void requestBrowserPermission()}
+              className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#111315]/[0.10] bg-white px-3.5 py-2 text-[11px] font-bold text-[#33383F]"
+            >
+              <ShieldCheck size={14} strokeWidth={1.75} /> Enable Browser Notifications
+            </button>
+          )}
         </div>
       </section>
 

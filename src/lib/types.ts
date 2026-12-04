@@ -24,6 +24,11 @@ export type Squad = {
   mission_tag?: "Exam Grind" | "5AM Club" | "75-Day Focus" | "Fitness" | "Builder Sprint" | "Consistency";
   is_public?: boolean;
   category?: "Study & Exams" | "5AM Club" | "Fitness" | "Builders";
+  charter_duration_days?: number;
+  charter_weekly_target?: number;
+  charter_promise?: string;
+  invite_link_opens?: number;
+  invite_conversions?: number;
 };
 export type SquadMember = { id: string; squad_id: string; user_id: string; habit_title: string; daily_deadline_hour: number; role: string; status: string; profile?: Pick<Profile, "id" | "username" | "avatar_url" | "rank_tier" | "display_name" | "bio"> };
 export type DailyProof = { id: string; squad_id: string; user_id: string; image_url: string; xp_earned: number; proof_date: string; proof_hash?: string | null; captured_at?: string | null; capture_quality_passed?: boolean };

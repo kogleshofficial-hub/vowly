@@ -460,7 +460,7 @@ export default async function DashboardPage({
                 {entries.map((entry) => (
                   <div key={entry.id} className="space-y-2">
                     <ProofCard proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />
-                    {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} />}
+                    {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} proofId={entry.id} />}
                   </div>
                 ))}
               </div>

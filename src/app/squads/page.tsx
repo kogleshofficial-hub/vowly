@@ -3,13 +3,15 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { InviteButtons } from "@/components/squad-tools";
+import { InviteConversionCard } from "@/components/squad/InviteConversionCard";
+import { SquadPactCard } from "@/components/squad/SquadPactCard";
+import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
+import { WeeklySquadRecap } from "@/components/squad/WeeklySquadRecap";
 import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
 import { updateSquadMissionTagAction } from "@/app/actions";
-import { LastCallCardModal } from "@/components/squad/LastCallCardModal";
+
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
-  NudgeButton,
   OpenSquadsLobby,
   type OpenSquadEntry,
   SquadDiscoveryControls,
@@ -26,7 +28,28 @@ type Member = {
   user_id: string;
   habit_title: string;
   role: string;
+  agreed_to_pact: boolean;
+  agreed_at: string | null;
+  missed_yesterday: boolean;
+  comeback_count: number;
+  joined_at: string;
 };
+
+function localDateKey(value: Date, timeZone: string): string {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
+  }
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+function addDaysToDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
 
 export default async function SquadsPage() {
   const db = await createClient();
@@ -45,34 +68,48 @@ export default async function SquadsPage() {
 
   let squadContent: ReactNode = null;
   if (membership) {
-    const [{ data: squad }, { data: memberRows }] = await Promise.all([
+    const { error: missedRefreshError } = await db.rpc("refresh_squad_missed_yesterday", { p_squad_id: membership.squad_id });
+    if (missedRefreshError) console.warn("VOWLY comeback state could not refresh.", missedRefreshError);
+
+    const [{ data: squad }, { data: memberRows }, { data: preferences }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
       db.from("squad_members")
-        .select("user_id,habit_title,role")
+        .select("user_id,habit_title,role,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled")
         .eq("squad_id", membership.squad_id)
         .eq("status", "active"),
+      db.from("profile_preferences").select("timezone").eq("user_id", user.id).maybeSingle(),
     ]);
 
     if (squad) {
       const members = (memberRows ?? []) as Member[];
       const memberIds = members.map((member) => member.user_id);
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const weekStartDate = new Date();
-      weekStartDate.setUTCHours(0, 0, 0, 0);
-      weekStartDate.setUTCDate(weekStartDate.getUTCDate() - 6);
-      const weekStartKey = weekStartDate.toISOString().slice(0, 10);
+      const timezone = preferences?.timezone || "UTC";
+      const todayKey = localDateKey(new Date(), timezone);
+      const weekStartKey = addDaysToDateKey(todayKey, -6);
       const [peerResult, proofResult] = await Promise.all([
         db.from("squad_peer_profiles")
           .select("user_id,username,display_name,avatar_url,rank_tier")
           .in("user_id", memberIds),
         db.from("daily_proofs")
-          .select("id,user_id,proof_date")
+          .select("id,user_id,proof_date,is_comeback,created_at,habit_title")
           .eq("squad_id", squad.id)
           .gte("proof_date", weekStartKey)
           .lte("proof_date", todayKey),
       ]);
       const profileMap = new Map(((peerResult.data ?? []) as Peer[]).map((peer) => [peer.user_id, peer]));
       const weeklyProofRows = proofResult.data ?? [];
+      const recapDays = Array.from({ length: 7 }, (_, index) => {
+        const date = addDaysToDateKey(weekStartKey, index);
+        const day = new Date(date + "T12:00:00.000Z");
+        return { date, label: new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day) };
+      });
+      const expectedVows = members.reduce((sum, member) => {
+        const joinedKey = localDateKey(new Date(member.joined_at), timezone);
+        const elapsed = Math.floor((Date.parse(todayKey + "T00:00:00Z") - Date.parse(joinedKey + "T00:00:00Z")) / 86400000) + 1;
+        return sum + Math.max(1, Math.min(7, elapsed));
+      }, 0);
+      const comebackCount = weeklyProofRows.filter((proof) => proof.is_comeback).length;
+      const currentMember = members.find((member) => member.user_id === user.id);
       const { data: reactionRows } = weeklyProofRows.length > 0
         ? await db.from("proof_reactions").select("proof_id,reaction_type").in("proof_id", weeklyProofRows.map((proof) => proof.id))
         : { data: [] as { proof_id: string; reaction_type: string }[] };
@@ -116,29 +153,15 @@ export default async function SquadsPage() {
                         {(profile?.display_name || profile?.username || "Squad member") + (member.user_id === user.id ? " · You" : "")}
                       </p>
                       <p className="mt-1 truncate text-[10px] text-zinc-500">{member.habit_title}</p>
+                      {member.agreed_to_pact && <span className="mt-1 inline-flex items-center rounded-full bg-[#E9F4E8] px-2 py-0.5 text-[8px] font-bold text-[#277448]">✓ Committed</span>}
                     </div>
                     <div className="text-right">
                       <span className={checkedIn ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>
                         {checkedIn ? "CHECKED IN" : "PENDING"}
                       </span>
                       {!checkedIn && member.user_id !== user.id && (
-                        <div className="mt-2 flex items-center justify-end gap-2">
-                          <NudgeButton recipientId={member.user_id} />
-                          <LastCallCardModal
-                            squadName={squad.name}
-                            squadCode={squad.invite_code}
-                            streak={squad.squad_streak}
-                            targetUsername={profile?.username || "teammate"}
-                            targetName={profile?.display_name || profile?.username || "Squad member"}
-                            members={members.map((item) => {
-                              const peer = profileMap.get(item.user_id);
-                              return {
-                                username: peer?.username || "member",
-                                displayName: peer?.display_name || peer?.username || "Squad member",
-                                checkedIn: verified.has(item.user_id),
-                              };
-                            })}
-                          />
+                        <div className="mt-2">
+                          <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} />
                         </div>
                       )}
                     </div>
@@ -148,13 +171,55 @@ export default async function SquadsPage() {
             </div>
           </section>
 
+          {!currentMember?.agreed_to_pact && (
+            <div className="mt-4">
+              <SquadPactCard
+                squadId={squad.id}
+                squadName={squad.name}
+                durationDays={squad.charter_duration_days || squad.duration_days}
+                weeklyTarget={squad.charter_weekly_target || 6}
+                promise={squad.charter_promise || "One person's bad day never erases everyone else's streak. We focus on bounce-back speed."}
+                members={members.map((member) => ({
+                  userId: member.user_id,
+                  name: profileMap.get(member.user_id)?.display_name || profileMap.get(member.user_id)?.username || "Squad member",
+                  habit: member.habit_title,
+                  agreed: member.agreed_to_pact,
+                }))}
+                currentUserSigned={Boolean(currentMember?.agreed_to_pact)}
+              />
+            </div>
+          )}
+          <div className="mt-4 rounded-xl border border-[#D95D39]/15 bg-[#FAF9F6] px-3 py-2.5 text-[10px] font-semibold text-[#A84123]">
+            Resilience Rule · Teammate off-days never reset your personal streak.
+          </div>
+          <WeeklySquadRecap
+            squadName={squad.name}
+            days={recapDays}
+            members={members.map((member) => ({
+              userId: member.user_id,
+              name: profileMap.get(member.user_id)?.display_name || profileMap.get(member.user_id)?.username || "Squad member",
+            }))}
+            proofs={weeklyProofRows.map((proof) => ({
+              userId: proof.user_id,
+              proofDate: proof.proof_date,
+              isComeback: proof.is_comeback,
+            }))}
+            expectedVows={expectedVows}
+            comebackCount={comebackCount}
+          />
           <section className="surface-card mt-4 rounded-2xl p-5">
             <div className="flex items-center gap-2 text-lime">
               <Users size={16} />
               <p className="text-[10px] font-bold tracking-[.17em]">SQUAD COMMAND</p>
             </div>
             <p className="mt-2 text-center font-mono text-3xl font-black tracking-[.28em] text-lime">{squad.invite_code}</p>
-            <InviteButtons code={squad.invite_code} squadName={squad.name} />
+            <InviteConversionCard
+              code={squad.invite_code}
+              squadName={squad.name}
+              inviteOpens={squad.invite_link_opens || 0}
+              inviteConversions={squad.invite_conversions || 0}
+              showMetrics={canManageDiscovery}
+            />
             <WeeklyWrappedModal
               squadName={squad.name}
               missionTag={squad.mission_tag || "Consistency"}

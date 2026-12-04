@@ -229,7 +229,7 @@ export function QuickCheckInSheet({
                   {noteSaved && <p role="status" className="mt-2 text-[9px] font-semibold text-[#166534]">Saved privately. Your streak is unchanged.</p>}
                 </div>
                 <p className="mt-3 text-center text-[9px] leading-4 text-[#7E8591]">Camera checks confirm image quality and file integrity. They do not confirm that a habit happened.</p>
-              </>}
+              </>
           </section>
         </div>
       )}

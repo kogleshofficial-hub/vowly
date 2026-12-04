@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Heart, Send } from "lucide-react";
+import { Check, Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type SupportContext = "checked-in" | "comeback" | "pending";

@@ -1,23 +1,59 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CheckCircle2, ShieldCheck, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteOpenTracker } from "@/components/squad/InviteOpenTracker";
+import { getPublicResilienceInvite } from "@/lib/resilience-invite";
 
-type InvitePreview = {
-  invite_code: string;
-  squad_name: string;
-  inviter_name: string;
-  inviter_avatar: string | null;
-  inviter_streak: number;
-  member_count: number;
-  open_spots: number;
-  charter_duration_days: number;
-  charter_weekly_target: number;
-  charter_promise: string;
-  mission_tag: string;
-};
+const BASE_URL = "https://vowly-ochre.vercel.app";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code: rawCode } = await params;
+  const code = rawCode.toUpperCase();
+  const invite = await getPublicResilienceInvite(code);
+  if (!invite) {
+    return {
+      title: "Squad invite unavailable · VOWLY",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const title = "Join " + invite.squad_name + " on VOWLY";
+  const description = "A private " + invite.charter_duration_days + "-day squad with " +
+    invite.open_spots + " places open. Build consistency with people beside you.";
+
+  return {
+    title,
+    description,
+    alternates: { canonical: BASE_URL + "/invite/" + code },
+    robots: { index: false, follow: false },
+    openGraph: {
+      type: "website",
+      url: BASE_URL + "/invite/" + code,
+      siteName: "VOWLY",
+      title,
+      description,
+      images: [{
+        url: BASE_URL + "/invite/" + code + "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "A private VOWLY squad invitation",
+      }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [BASE_URL + "/invite/" + code + "/opengraph-image"],
+    },
+  };
+}
 
 export default async function ResilienceInvitePage({
   params,
@@ -31,17 +67,13 @@ export default async function ResilienceInvitePage({
   const code = rawCode.toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) notFound();
 
-  const db = await createClient();
-  if (!db) notFound();
-
-  const [{ data, error }, { data: authData }] = await Promise.all([
-    db.rpc("get_public_resilience_invite", { p_code: code }),
-    db.auth.getUser(),
+  const [invite, db] = await Promise.all([
+    getPublicResilienceInvite(code),
+    createClient(),
   ]);
-  const rows = (data ?? []) as InvitePreview[];
-  const invite = rows[0];
-  if (error || !invite) notFound();
+  if (!invite || !db) notFound();
 
+  const { data: authData } = await db.auth.getUser();
   const full = invite.open_spots <= 0;
   const acceptHref = "/auth?resilience_invite=" + encodeURIComponent(code);
 

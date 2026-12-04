@@ -180,7 +180,7 @@ export function QuickCheckInSheet({
         type="button"
         disabled={alreadyCheckedIn}
         onClick={() => { setOpen(true); setError(""); setNoteSaved(false); setIsPublic(defaultPublic); }}
-        className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
+        className="tactile-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
       >
         {alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Check In Now</>}
       </button>
@@ -204,7 +204,7 @@ export function QuickCheckInSheet({
                   {busy && <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#111315]/55 text-white backdrop-blur-sm"><LoaderCircle size={25} className="animate-spin" /><span className="mt-2 text-[10px] font-semibold">Verifying your live frame</span></div>}
                   {!busy && error && <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[#111315]/75 px-3 py-2 text-[10px] text-white">{error}</div>}
                 </div>
-                <button type="button" disabled={busy} onClick={() => void capture()} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void capture()} className="tactile-button mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b disabled:opacity-50">
                   <Camera size={16} /> {busy ? "Checking your proof..." : "Snap and seal today's vow"}
                 </button>
                 <button type="button" onClick={() => setNoteOpen((value) => !value)} className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#111315]/[0.08] bg-white px-3 py-3 text-left text-[10px] font-semibold text-[#525866]">

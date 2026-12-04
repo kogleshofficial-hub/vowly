@@ -24,7 +24,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState("20-minute focus session");
   const [duration, setDuration] = useState(20);
-  const [scope, setScope] = useState<"squad" | "open_community">(squadId ? "squad" : "open_community");
+  const [scope, setScope] = useState<"squad" | "open_community">("open_community");
   const [goal, setGoal] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

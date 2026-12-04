@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
@@ -103,10 +104,12 @@ export function ProofCard({
   proof,
   currentUserId,
   squadStatus,
+  guest = false,
 }: {
   proof: ProofFeedItem;
   currentUserId: string;
   squadStatus?: string;
+  guest?: boolean;
 }) {
   const [counts, setCounts] = useState({
     respect: proof.respect_count ?? 0,
@@ -137,7 +140,7 @@ export function ProofCard({
   const look = proof.sampleVisual ? sampleLooks[proof.sampleVisual] : sampleLooks.morning;
 
   async function react(type: "respect" | "fire" | "lightning") {
-    if (sample || busy || proof.locked) return;
+    if (sample || guest || busy || proof.locked) return;
     const previousCount = counts[type];
     const previousReacted = reacted[type];
     setBusy(true);
@@ -165,7 +168,7 @@ export function ProofCard({
   }
 
   function doubleTap() {
-    if (sample || proof.locked) return;
+    if (sample || guest || proof.locked) return;
     setShowBump(true);
     window.setTimeout(() => setShowBump(false), 850);
     void react("respect");
@@ -180,7 +183,7 @@ export function ProofCard({
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = commentBody.trim();
-    if (sample || !body || busy || proof.locked) return;
+    if (sample || guest || !body || busy || proof.locked) return;
     setBusy(true);
     setNotice("");
     const { data, error } = await createClient().rpc("add_proof_comment", {
@@ -261,7 +264,8 @@ export function ProofCard({
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_30%,rgba(163,230,53,.12),transparent_55%),#09090B] text-zinc-600">
             <ShieldCheck size={38} />
-            <span className="mt-3 text-[9px] font-bold tracking-[.2em]">PROOF IMAGE PRIVATE</span>
+            <span className="mt-3 text-[9px] font-bold tracking-[.2em]">{guest ? "PUBLIC CHECK-IN SUMMARY" : "PROOF IMAGE PRIVATE"}</span>
+            {guest && <span className="mt-2 max-w-[220px] text-center text-[10px] leading-5 text-zinc-500">Members&apos; proof photos are kept in the app. This public preview shows the progress they chose to share.</span>}
           </div>
         )}
 
@@ -298,6 +302,18 @@ export function ProofCard({
 
       <div className="px-4 pb-4 pt-3 sm:px-5">
         {!proof.locked && (
+          guest ? (
+            <div className="mt-1 rounded-xl border border-[#111315]/[0.08] bg-[#FAF9F6] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-[10px] text-[#525866]">
+                <span>{counts.respect + counts.fire + counts.lightning} reactions</span>
+                <span>{proof.comment_count} comments</span>
+                <span>{proof.vouch_count} peer vouches</span>
+              </div>
+              <Link href="/auth" className="mt-3 flex min-h-10 items-center justify-center rounded-lg bg-[#D95D39] px-3 py-2 text-xs font-bold text-white">
+                Sign in to support this member
+              </Link>
+            </div>
+          ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
@@ -343,6 +359,7 @@ export function ProofCard({
               </div>
             )}
           </>
+          )
         )}
         {ownProof && !sample && (
           <div className="mt-4">

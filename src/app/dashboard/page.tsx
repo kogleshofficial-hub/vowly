@@ -8,7 +8,7 @@ import { SignOutButton } from "@/components/sign-out";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
 import { ProofCard, type ProofComment, type ProofFeedItem } from "@/components/feed/ProofCard";
-import { SquadStories } from "@/components/feed/SquadStories";
+import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";

@@ -1,24 +1,16 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Camera, Flame, LockKeyhole, PlusCircle, ShieldCheck, Trophy, Users } from "lucide-react";
+import { Bell, Flame, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
 import { SignOutButton } from "@/components/sign-out";
-import { DeadlineTicker } from "@/components/squad-tools";
-import { NudgeAlertBanner, SquadDiscoveryControls } from "@/components/squad-growth";
-import { StreakShareModal } from "@/components/share/StreakShareModal";
-import { MilestoneShareBar } from "@/components/share/MilestoneShareBar";
-import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
-import { InviteConversionCard } from "@/components/squad/InviteConversionCard";
-import { SquadPactCard } from "@/components/squad/SquadPactCard";
+import { NudgeAlertBanner } from "@/components/squad-growth";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
-import { WeeklySquadRecap } from "@/components/squad/WeeklySquadRecap";
-import { InAppReminderBanner } from "@/components/squad/InAppReminderBanner";
-import { InstallPromptBanner } from "@/components/pwa/InstallPromptBanner";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
+import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -262,7 +254,6 @@ export default async function DashboardPage({
 
   const timezone = preferences?.timezone || "UTC";
   const today = localDateKey(new Date(), timezone);
-  const yesterdayKey = addDaysToDateKey(today, -1);
   const weekStartKey = addDaysToDateKey(today, -6);
   const { data: rawFeed, error: feedError } = await db.rpc("get_vowly_proof_feed", {
     p_squad_id: squad?.id ?? null,
@@ -278,7 +269,6 @@ export default async function DashboardPage({
         .gte("proof_date", weekStartKey)
         .lte("proof_date", today)
     : { data: [] as { id: string; user_id: string; proof_date: string; created_at: string; habit_title: string; is_comeback: boolean }[] };
-  const weeklyProofs = rawEntries.filter((entry) => entry.proof_date >= weekStartKey && entry.proof_date <= today);
   const comebackProofIds = new Set((weeklyProofRows ?? []).filter((proof) => proof.is_comeback).map((proof) => proof.id));
   const { data: vouchRows } = rawEntries.length > 0
     ? await db.from("proof_vouches").select("proof_id,witness_id").in("proof_id", rawEntries.map((entry) => entry.id))
@@ -300,7 +290,6 @@ export default async function DashboardPage({
   }));
 
   const todaysProofs = entries.filter((entry) => entry.proof_date === today);
-  const ownProof = entries.find((entry) => entry.user_id === user.id && entry.proof_date === today);
   const storyMembers: SquadStory[] = members.map((member) => {
     const peer = peerMap.get(member.user_id);
     const proof = todaysProofs.find((entry) => entry.user_id === member.user_id);
@@ -328,20 +317,9 @@ export default async function DashboardPage({
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
   const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
-  const recapDays = Array.from({ length: 7 }, (_, index) => {
-    const date = addDaysToDateKey(weekStartKey, index);
-    const day = new Date(date + "T12:00:00.000Z");
-    return {
-      date,
-      label: new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day),
-    };
-  });
-  const expectedVows = members.reduce((sum, member) => {
-    const joinedKey = localDateKey(new Date(member.joined_at), timezone);
-    const elapsed = Math.floor((Date.parse(today + "T00:00:00Z") - Date.parse(joinedKey + "T00:00:00Z")) / 86400000) + 1;
-    return sum + Math.max(1, Math.min(7, elapsed));
-  }, 0);
-  const weeklyComebacks = (weeklyProofRows ?? []).filter((proof) => proof.is_comeback).length;
+  const { data: encouragementRows } = squad
+    ? await db.from("squad_encouragements").select("id,sender_id,recipient_id,message,created_at").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(5)
+    : { data: [] as { id: string; sender_id: string; recipient_id: string; message: string; created_at: string }[] };
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -352,6 +330,19 @@ export default async function DashboardPage({
         title: proof.is_comeback ? name + " logged a Comeback Check-In" : name + " checked in",
         detail: proof.habit_title || "Daily vow",
         createdAt: proof.created_at,
+      };
+    }),
+    ...(encouragementRows ?? []).map((note) => {
+      const sender = peerMap.get(note.sender_id);
+      const recipient = peerMap.get(note.recipient_id);
+      const senderName = sender?.display_name || sender?.username || "A teammate";
+      const recipientName = recipient?.display_name || recipient?.username || "a teammate";
+      return {
+        id: "encouragement-" + note.id,
+        kind: "encouragement" as const,
+        title: senderName + " sent a note to " + recipientName,
+        detail: note.message,
+        createdAt: note.created_at,
       };
     }),
     ...members.filter((member) => member.agreed_at).map((member) => {
@@ -386,12 +377,9 @@ export default async function DashboardPage({
         </div>
         <div className="flex items-center gap-2">
           <span title="Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day." className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2.5 py-1.5 font-mono text-[10px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3</span>
-          <span className="rounded-full border border-lime/15 bg-lime/[0.06] px-2.5 py-1.5 font-mono text-[10px] font-bold text-lime">{profile.xp_points} XP</span>
           <SignOutButton />
         </div>
       </header>
-
-      <InstallPromptBanner />
 
       {errorMessage && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-xs text-red-300">{errorMessage}</p>}
       {latestNudge && squad?.id === latestNudge.squad_id && !mineToday && (
@@ -424,109 +412,20 @@ export default async function DashboardPage({
             </div>
           ))}
         </div>
-        <Link href={squad ? (mineToday ? "#home-feed" : "/verify") : "/squads"} className="btn-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold">
-          <Camera size={16} /> {squad ? (mineToday ? "View Today's Check-In" : "Tap to Check In & Upload Proof") : "Create or Join a Squad"}
-        </Link>
+        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} /> : <Link href="/squads" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
+        <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />
           Your streak stays yours even if a squadmate misses.
         </p>
       </section>
 
-      <section className="rounded-[24px] border border-white/[0.08] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.10),transparent_35%),#111114] p-4 sm:p-5">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Flame size={12} className="text-amber" /> YOUR STREAK <span className="ml-auto rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2 py-0.5 text-[9px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3</span></div>
-            <p className="mt-1 text-2xl font-black tabular-nums">{profile.current_streak}<span className="ml-1 text-[10px] font-semibold text-zinc-500">{profile.current_streak === 1 ? "day" : "days"}</span></p>
-          </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-3 py-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.16em] text-zinc-500"><Users size={12} className="text-lime" /> SQUAD STREAK</div>
-            <p className="mt-1 text-2xl font-black tabular-nums">{squad?.squad_streak ?? 0}<span className="ml-1 text-[10px] font-semibold text-zinc-500">days</span></p>
-          </div>
-        </div>
-        <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/20 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold text-zinc-400">Grace Shield</span>
-            <span title="Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day." className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2.5 py-1 text-[10px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3 Shields</span>
-          </div>
-          <p className="mt-1 text-[10px] leading-5 text-zinc-500">Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day.</p>
-          <div className="mt-2 grid grid-cols-7 gap-1" aria-label={(profile.consecutive_days_toward_shield ?? 0) + " of 7 days to next Grace Shield"}>
-            {Array.from({ length: 7 }, (_, index) => <span key={index} className={"h-1.5 rounded-full " + (index < (profile.consecutive_days_toward_shield ?? 0) ? "bg-[#D95D39]" : "bg-white/10")} />)}
-          </div>
-          <p className="mt-1 text-right font-mono text-[9px] tabular-nums text-zinc-500">{profile.consecutive_days_toward_shield ?? 0} / 7 days to next Grace Shield</p>
-        </div>
-        {profile.last_shield_used_date === yesterdayKey && (
-          <p role="status" className="mt-3 rounded-xl border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-3 py-2.5 text-[10px] leading-5 text-[#F08A6B]">Grace Shield activated · Your streak was protected for yesterday. Keep showing up today.</p>
-        )}
-        {squad && <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
-          <span className="text-[10px] text-zinc-500">{checkedInCount}/{members.length} members checked in today</span>
-          <span className="rounded-full border border-amber/15 bg-amber/[0.06] px-2.5 py-1 text-[9px] font-bold text-amber">{Number(squad.multiplier).toFixed(1)}x squad multiplier</span>
-        </div>}
-        <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-3">
-          <span className="text-[10px] text-zinc-500">Compete at your own pace</span>
-          <Link href="/leaderboard" className="inline-flex items-center gap-1.5 text-[10px] font-bold text-lime"><Trophy size={13} /> Leaderboard</Link>
-        </div>
-      </section>
-
-      <MilestoneShareBar
-        currentStreak={profile.current_streak}
-        squadCode={squad?.invite_code}
-        squadName={squad?.name ?? "My VOWLY squad"}
-      />
-
       {squad ? (
         <>
-          <InAppReminderBanner
-            enabled={preferences?.reminders_enabled === true}
-            reminderTime={preferences?.reminder_time || "20:00"}
-            completed={mineToday}
-          />
           <div className="rounded-xl border border-[#D95D39]/15 bg-[#FAF9F6] px-3 py-2.5 text-[10px] font-semibold text-[#A84123]">
             Resilience Rule · Teammate off-days never reset your personal streak.
           </div>
-          {myMembership?.missed_yesterday && (
-            <section className="rounded-[22px] border border-[#D95D39]/20 bg-[#FAF9F6] p-5 text-[#111315]">
-              <p className="text-[10px] font-bold tracking-[.16em] text-[#A84123]">COMEBACK CHECK-IN</p>
-              <h2 className="mt-2 text-lg font-extrabold">Welcome back · One off day does not erase your progress.</h2>
-              <p className="mt-2 text-xs leading-6 text-[#525866]">Show up today to log a Comeback Check-In and keep your momentum moving forward.</p>
-              <Link href={mineToday ? "#home-feed" : "/verify"} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b">
-                {mineToday ? "Today's comeback is recorded" : "Log Today's Comeback Check-In"}
-              </Link>
-            </section>
-          )}
-          {!myMembership?.agreed_to_pact && (
-            <SquadPactCard
-              squadId={squad.id}
-              squadName={squad.name}
-              durationDays={squad.charter_duration_days || squad.duration_days}
-              weeklyTarget={squad.charter_weekly_target || 6}
-              promise={squad.charter_promise || "One person's bad day never erases everyone else's streak. We focus on bounce-back speed."}
-              members={members.map((member) => ({
-                userId: member.user_id,
-                name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
-                habit: member.habit_title,
-                agreed: member.agreed_to_pact,
-              }))}
-              currentUserSigned={Boolean(myMembership?.agreed_to_pact)}
-            />
-          )}
-          {preferences?.show_deadline_countdown !== false && <div className="xl:hidden"><DeadlineTicker deadlineHour={myMembership?.daily_deadline_hour ?? membership?.daily_deadline_hour ?? 23} completed={mineToday} notificationsEnabled={preferences?.reminders_enabled === true} /></div>}
           <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
-          <WeeklySquadRecap
-            squadName={squad.name}
-            days={recapDays}
-            members={members.map((member) => ({
-              userId: member.user_id,
-              name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
-            }))}
-            proofs={(weeklyProofRows ?? []).map((proof) => ({
-              userId: proof.user_id,
-              proofDate: proof.proof_date,
-              isComeback: proof.is_comeback,
-            }))}
-            expectedVows={expectedVows}
-            comebackCount={weeklyComebacks}
-          />
           <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
 
           {pendingMembers.length > 0 && (
@@ -547,22 +446,6 @@ export default async function DashboardPage({
             </section>
           )}
 
-          {ownProof && (
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lime/15 bg-lime/[0.04] p-3">
-              <div>
-                <p className="text-xs font-bold text-lime">Today&apos;s vow is recorded</p>
-                <p className="mt-1 text-[10px] text-zinc-500">Your streak is moving. Share the moment.</p>
-              </div>
-              <StreakShareModal
-                proofId={ownProof.id}
-                streak={profile.current_streak}
-                habitTitle={ownProof.habit_title || "My daily habit"}
-                squadName={squad.name}
-                multiplier={Number(squad.multiplier)}
-              />
-            </section>
-          )}
-
           <section id="home-feed">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
@@ -574,57 +457,23 @@ export default async function DashboardPage({
             {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
             {entries.length > 0 ? (
               <div className="space-y-5">
-                {entries.map((entry) => <ProofCard key={entry.id} proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />)}
+                {entries.map((entry) => (
+                  <div key={entry.id} className="space-y-2">
+                    <ProofCard proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />
+                    {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} />}
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-white/10 bg-[#111114] px-5 py-8 text-center">
                 <LockKeyhole size={25} className="mx-auto text-zinc-500" />
                 <p className="mt-3 text-sm font-bold">Your first check-in starts the feed</p>
                 <p className="mt-1 text-xs leading-5 text-zinc-500">Make today&apos;s proof. Your squad activity will appear here.</p>
-                <Link href="/verify" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-lime px-4 py-2.5 text-xs font-extrabold text-black"><Camera size={14} /> Snap daily proof</Link>
+                <p className="mt-3 text-[10px] text-[#7E8591]">Your verified check-in will appear here.</p>
               </div>
             )}
           </section>
 
-          <section className="surface-card rounded-2xl p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">SQUAD COMMAND</p>
-                <p className="mt-1 text-sm font-bold">Bring one more person in</p>
-              </div>
-              <PlusCircle size={19} className="text-lime" />
-            </div>
-            <p className="mt-2 text-xs leading-5 text-zinc-500">Invite people you trust. Squads stay small so everyone can be seen.</p>
-            <InviteConversionCard
-              code={squad.invite_code}
-              squadName={squad.name}
-              inviteOpens={squad.invite_link_opens || 0}
-              inviteConversions={squad.invite_conversions || 0}
-              showMetrics={myMembership?.role === "owner"}
-            />
-            <WeeklyWrappedModal
-              squadName={squad.name}
-              missionTag={squad.mission_tag || "Consistency"}
-              members={members.map((member) => ({
-                userId: member.user_id,
-                name: peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member",
-              }))}
-              proofs={weeklyProofs.map((proof) => ({
-                userId: proof.user_id,
-                proofDate: proof.proof_date,
-                respectCount: proof.respect_count,
-                fireCount: proof.fire_count,
-                lightningCount: proof.lightning_count,
-              }))}
-            />
-            {myMembership?.role === "owner" && (
-              <SquadDiscoveryControls
-                squadId={squad.id}
-                initiallyPublic={Boolean(squad.is_public)}
-                initialCategory={squad.category || "Builders"}
-              />
-            )}
-          </section>
         </>
       ) : (
         <section className="space-y-4">
@@ -663,9 +512,6 @@ export default async function DashboardPage({
         </section>
       )}
 
-      <Link href={mineToday ? "#home-feed" : "/verify"} className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-[360px] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl bg-lime px-5 py-3.5 text-sm font-black text-black shadow-[0_12px_36px_rgba(163,230,53,.22)] transition active:scale-[.98] md:bottom-6 md:left-auto md:right-[360px] md:w-auto md:translate-x-0">
-        <Camera size={17} /> {mineToday ? "View today's proof" : "+ Snap Daily Proof"}
-      </Link>
     </main>
   );
 }

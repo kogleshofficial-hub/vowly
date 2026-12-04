@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Activity, CheckCircle2, Heart, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 export type SquadActivityEvent = {
   id: string;
-  kind: "checkin" | "comeback" | "pact";
+  kind: "checkin" | "comeback" | "pact" | "encouragement";
   title: string;
   detail: string;
   createdAt: string;
@@ -60,6 +60,14 @@ export function SquadActivityPulse({
       }, () => {
         if (active) router.refresh();
       })
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "squad_encouragements",
+        filter: "squad_id=eq." + squadId,
+      }, () => {
+        if (active) router.refresh();
+      })
       .subscribe();
 
     return () => {
@@ -84,7 +92,7 @@ export function SquadActivityPulse({
           {initialEvents.slice(0, 5).map((event) => (
             <div key={event.id} className="flex items-start gap-2.5">
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F3F2EE] text-[#D95D39]">
-                {event.kind === "pact" ? <ShieldCheck size={14} strokeWidth={1.75} /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
+                {event.kind === "pact" ? <ShieldCheck size={14} strokeWidth={1.75} /> : event.kind === "encouragement" ? <Heart size={14} strokeWidth={1.75} /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-[#33383F]">{event.title}</p>

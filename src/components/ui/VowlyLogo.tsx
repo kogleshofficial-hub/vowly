@@ -18,7 +18,7 @@ export function VowlyLogo({
   className = "",
 }: VowlyLogoProps) {
   const selected = sizes[size];
-  const style = { "--vowly-lime": "#A3E635" } as CSSProperties;
+  const style = { "--vowly-lime": "#BEF264" } as CSSProperties;
 
   return (
     <span

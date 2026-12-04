@@ -17,7 +17,7 @@ function authErrorRedirect(origin: string, code: string, detail?: string) {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const next = safeDestination(url.searchParams.get("next"));
+  let next = safeDestination(url.searchParams.get("next"));
   const providerError = url.searchParams.get("error");
   if (providerError) {
     const detail = url.searchParams.get("error_description") || providerError;
@@ -53,6 +53,19 @@ export async function GET(request: Request) {
     });
     if (profileError) {
       return authErrorRedirect(url.origin, "profile", profileError.message);
+    }
+
+    const resilienceInvite = next.match(/^\/invite\/([A-Z0-9]{6})\/accept$/i);
+    if (resilienceInvite) {
+      const { error: inviteError } = await supabase.rpc("accept_squad_resilience_invite", {
+        p_code: resilienceInvite[1].toUpperCase(),
+      });
+      if (inviteError) {
+        const failure = new URL("/invite/" + resilienceInvite[1].toUpperCase(), url.origin);
+        failure.searchParams.set("error", inviteError.code === "23514" ? "full" : "unavailable");
+        return NextResponse.redirect(failure);
+      }
+      next = "/dashboard";
     }
 
     const response = NextResponse.redirect(new URL(next, url.origin));

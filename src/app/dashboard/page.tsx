@@ -5,11 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
 import { SignOutButton } from "@/components/sign-out";
-import { NudgeAlertBanner } from "@/components/squad-growth";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
 import { ProofCard, type ProofComment, type ProofFeedItem } from "@/components/feed/ProofCard";
-import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
+import { SquadStories } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
@@ -215,8 +214,6 @@ export default async function DashboardPage({
   let squad: Squad | null = null;
   let members: SquadMemberRow[] = [];
   let peerMap = new Map<string, PeerProfile>();
-  let latestNudge: { id: string; squad_id: string; sender_id: string } | null = null;
-  let nudgeSenderName = "";
 
   if (membership?.squad_id) {
     const { error: missedRefreshError } = await db.rpc("refresh_squad_missed_yesterday", { p_squad_id: membership.squad_id });
@@ -236,22 +233,7 @@ export default async function DashboardPage({
       peerMap = new Map(((peers ?? []) as PeerProfile[]).map((peer) => [peer.user_id, peer]));
     }
 
-    const { data: nudge } = await db.from("squad_nudges")
-      .select("id,squad_id,sender_id")
-      .eq("recipient_id", user.id)
-      .eq("squad_id", membership.squad_id)
-      .is("read_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    latestNudge = nudge;
-    if (latestNudge) {
-      const { data: sender } = await db.from("squad_peer_profiles")
-        .select("username,display_name")
-        .eq("user_id", latestNudge.sender_id)
-        .maybeSingle();
-      nudgeSenderName = sender?.display_name || sender?.username || "A teammate";
-    }
+
   }
 
   const timezone = preferences?.timezone || "UTC";
@@ -320,33 +302,10 @@ export default async function DashboardPage({
   }));
 
   const todaysProofs = entries.filter((entry) => entry.proof_date === today);
-  const storyMembers: SquadStory[] = members.map((member) => {
-    const peer = peerMap.get(member.user_id);
-    const proof = todaysProofs.find((entry) => entry.user_id === member.user_id);
-    const isCurrent = member.user_id === user.id;
-    return {
-      userId: member.user_id,
-      username: peer?.username ?? (isCurrent ? profile.username : "member"),
-      displayName: peer?.display_name || peer?.username || (isCurrent ? (preferences?.display_name || profile.username) : "Squad member"),
-      avatarUrl: peer?.avatar_url ?? (isCurrent ? profile.avatar_url : null),
-      habitTitle: member.habit_title,
-      verifiedToday: Boolean(proof),
-      proofId: proof?.id,
-      imageUrl: proof?.imageUrl ?? null,
-      capturedAt: proof?.captured_at ?? null,
-      locked: proof?.locked ?? false,
-      respectCount: proof?.respect_count ?? 0,
-      fireCount: proof?.fire_count ?? 0,
-      lightningCount: proof?.lightning_count ?? 0,
-      reactedRespect: proof?.reacted_respect ?? false,
-      reactedFire: proof?.reacted_fire ?? false,
-      reactedLightning: proof?.reacted_lightning ?? false,
-    };
-  });
+
 
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
-  const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -383,16 +342,7 @@ export default async function DashboardPage({
       };
     }),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
-  const weekTracker = Array.from({ length: 7 }, (_, index) => {
-    const key = addDaysToDateKey(weekStartKey, index);
-    const day = new Date(key + "T12:00:00.000Z");
-    const label = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(day).slice(0, 1);
-    return {
-      date: key,
-      label,
-      checkedIn: rawEntries.some((entry) => entry.user_id === user.id && entry.proof_date === key),
-    };
-  });
+
 
   return (
     <main className="relative space-y-5 pb-28">
@@ -408,10 +358,6 @@ export default async function DashboardPage({
       </header>
 
       {errorMessage && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-xs text-red-300">{errorMessage}</p>}
-      {latestNudge && squad?.id === latestNudge.squad_id && !mineToday && (
-        <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
-      )}
-
       <div className="space-y-3">
         <StartTogetherCard squadId={squad?.id ?? null} userId={user.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} />
       </div>
@@ -432,16 +378,6 @@ export default async function DashboardPage({
             </span>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-7 gap-2">
-          {weekTracker.map((day) => (
-            <div key={day.date} className="text-center">
-              <span className="text-[9px] font-semibold text-zinc-500">{day.label}</span>
-              <span className={"mx-auto mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-mono font-bold " + (day.checkedIn ? "border-[#15803D] bg-[#DCFCE7] text-[#15803D]" : "border-[#111315]/[0.08] bg-[#F3F2EE] text-[#868C98]")}>
-                {day.checkedIn ? "✓" : "·"}
-              </span>
-            </div>
-          ))}
-        </div>
         {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
@@ -456,34 +392,18 @@ export default async function DashboardPage({
           <section className="surface-card rounded-[24px] p-4 sm:p-5">
             <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
 
-          {false && pendingMembers.length > 0 && (
-            <section className="surface-card rounded-2xl p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">SUPPORT YOUR SQUADMATES</p>
-                <span className="text-[9px] text-amber">{pendingMembers.length} awaiting today&apos;s vow</span>
-              </div>
-              <div className="mt-3 space-y-3">
-                {pendingMembers.map((member) => (
-                  <div key={member.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-                    <p className="text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</p>
-                    <p className="mt-1 text-[9px] text-zinc-500">{member.missed_yesterday ? "A gentle return is always welcome." : member.habit_title}</p>
-                    <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} context={member.missed_yesterday ? "comeback" : "pending"} />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+
 
           <section id="home-feed" className="mt-4">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black tracking-[.2em] text-lime">LIVE FROM YOUR CIRCLE</p>
-                <h2 className="mt-1 text-lg font-black">Squad feed</h2>
+                <p className="text-[10px] font-black tracking-[.2em] text-[#A84123]">YOUR CIRCLE</p>
+                <h2 className="mt-1 text-lg font-black text-[#111315]">Squad Activity &amp; Proof Stream</h2>
               </div>
               <span className="font-mono text-[10px] text-zinc-600">{checkedInCount}/{members.length} checked in</span>
             </div>
             {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
-            {todaysProofs.length > 0 ? (
+            {entries.length > 0 ? (
               <div className="space-y-5">
                 {entries.slice(0, 20).map((entry) => (
                   <div key={entry.id} className="space-y-2">

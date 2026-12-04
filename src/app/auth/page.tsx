@@ -286,6 +286,13 @@ export default function AuthPage() {
                   </button>
                 </span>
                 <span className="mt-1.5 block text-[10px] font-normal text-[#868C98]">Use at least 8 characters.</span>
+                {mode === "signin" && (
+                  <span className="mt-2 flex justify-end">
+                    <Link href="/auth/forgot-password" className="text-[11px] font-semibold text-[#A84123] hover:underline">
+                      Forgot password?
+                    </Link>
+                  </span>
+                )}
               </label>
 
               <button type="submit" disabled={busy} className="btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-55">

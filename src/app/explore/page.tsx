@@ -28,17 +28,17 @@ export default async function ExplorePage() {
   const db = await createClient();
   if (!db) redirect("/auth");
   const { data: { user } } = await db.auth.getUser();
-  if (!user) redirect("/auth");
+  const feedRpc = user ? "get_vowly_public_proof_feed" : "get_public_discovery_feed";
 
   const [liveResult, archiveResult] = await Promise.all([
-    db.rpc("get_vowly_public_proof_feed", {
+    db.rpc(feedRpc, {
       p_since: "1970-01-01T00:00:00.000Z",
       p_before: null,
       p_search: null,
       p_limit: 40,
       p_offset: 0,
     }),
-    db.rpc("get_vowly_public_proof_feed", {
+    db.rpc(feedRpc, {
       p_since: null,
       p_before: "1970-01-01T00:00:00.000Z",
       p_search: null,
@@ -47,8 +47,14 @@ export default async function ExplorePage() {
     }),
   ]);
 
-  const liveEntries = await withSignedImages(db, (liveResult.data ?? []) as ProofFeedItem[]);
-  const archiveEntries = await withSignedImages(db, (archiveResult.data ?? []) as ProofFeedItem[]);
+  const liveRows = (liveResult.data ?? []) as ProofFeedItem[];
+  const archiveRows = (archiveResult.data ?? []) as ProofFeedItem[];
+  const liveEntries = user
+    ? await withSignedImages(db, liveRows)
+    : liveRows.map((entry) => ({ ...entry, imageUrl: null, locked: false, mission_tag: null }));
+  const archiveEntries = user
+    ? await withSignedImages(db, archiveRows)
+    : archiveRows.map((entry) => ({ ...entry, imageUrl: null, locked: false, mission_tag: null }));
 
   return (
     <main className="w-full pb-8">
@@ -68,7 +74,8 @@ export default async function ExplorePage() {
       <ExploreFeed
         entries={liveEntries}
         archiveEntries={archiveEntries}
-        currentUserId={user.id}
+        currentUserId={user?.id ?? ""}
+        guest={!user}
         liveError={liveResult.error ? "The live public feed could not be loaded. No sample posts are shown." : undefined}
         archiveError={archiveResult.error ? "The archive could not be loaded." : undefined}
       />

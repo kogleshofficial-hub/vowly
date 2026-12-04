@@ -93,6 +93,17 @@ export default function AuthPage() {
     }
   }
 
+  async function completeInviteAfterAuth(supabase: ReturnType<typeof createClient>, destination: string): Promise<boolean> {
+    const match = destination.match(/^\/invite\/([a-z0-9]{6})\/accept$/i);
+    if (!match) return false;
+    const { error } = await supabase.rpc("accept_squad_resilience_invite", {
+      p_code: match[1].toUpperCase(),
+    });
+    if (error) throw error;
+    router.push("/dashboard");
+    return true;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -136,6 +147,7 @@ export default function AuthPage() {
           setMessage("Account created. Check your email for the confirmation link before signing in.");
           return;
         }
+        if (await completeInviteAfterAuth(supabase, next)) return;
         router.push(next);
         return;
       }
@@ -146,6 +158,7 @@ export default function AuthPage() {
       });
       if (error) throw error;
       if (!data.user?.id) throw new Error("The authentication service did not return a valid account.");
+      if (await completeInviteAfterAuth(supabase, next)) return;
       router.push(next);
     } catch (error) {
       setMessageKind("error");

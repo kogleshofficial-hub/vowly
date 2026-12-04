@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowRight, BookOpen, Check, Compass, Flame, Footprints, LockKeyhole,
-  Music2, ShieldCheck, Sparkles, Users, Zap,
+  ArrowRight, Check, Compass, Flame, LockKeyhole, ShieldCheck, Sparkles, Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 

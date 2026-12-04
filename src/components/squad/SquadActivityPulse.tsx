@@ -42,6 +42,7 @@ export function SquadActivityPulse({
       setNow(Date.now());
     });
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    const refreshTimer = window.setInterval(() => { if (active) router.refresh(); }, 30000);
     const db = createClient();
     channel = db.channel("vowly-squad-pulse-" + squadId)
       .on("postgres_changes", {
@@ -60,20 +61,13 @@ export function SquadActivityPulse({
       }, () => {
         if (active) router.refresh();
       })
-      .on("postgres_changes", {
-        event: "INSERT",
-        schema: "public",
-        table: "squad_encouragements",
-        filter: "squad_id=eq." + squadId,
-      }, () => {
-        if (active) router.refresh();
-      })
       .subscribe();
 
     return () => {
       active = false;
       window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
+      window.clearInterval(refreshTimer);
       if (channel) void db.removeChannel(channel);
     };
   }, [router, squadId]);

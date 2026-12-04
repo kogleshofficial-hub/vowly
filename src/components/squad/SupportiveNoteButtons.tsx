@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Heart, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +18,7 @@ export function SupportiveNoteButtons({
   squadId: string;
   recipientId: string;
 }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +39,7 @@ export function SupportiveNoteButtons({
     }
     setSent(true);
     setBusy(false);
+    router.refresh();
   }
 
   return (

@@ -212,7 +212,7 @@ export default function Home() {
 
               <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-3 text-[10px] leading-5 text-[#525866]">
                 <LockKeyhole size={14} className="shrink-0 text-[#D95D39]" />
-                Your personal streak stays yours, even when someone else misses a day.
+                One person&apos;s bad day never becomes everyone else&apos;s reason to quit.
               </div>
             </section>
             <div className="absolute -bottom-4 -left-3 hidden items-center gap-2 rounded-xl border border-[#111315]/[0.08] bg-white px-4 py-3 shadow-sm sm:flex lg:-left-6">

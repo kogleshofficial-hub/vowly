@@ -15,6 +15,8 @@ export interface VowlyProfile {
   current_streak: number;
   longest_streak: number;
   rank_tier: string;
+  grace_shields?: number;
+  consecutive_days_toward_shield?: number;
 }
 
 export interface VowlyPreferences {

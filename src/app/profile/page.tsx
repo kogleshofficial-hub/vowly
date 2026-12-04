@@ -74,10 +74,10 @@ export default async function ProfilePage() {
   return (
     <div className="w-full space-y-6">
       <section className="surface-card overflow-hidden rounded-[26px]">
-        <div className="relative h-32 overflow-hidden bg-[radial-gradient(ellipse_at_18%_0%,rgba(163,230,53,.28),transparent_54%),radial-gradient(ellipse_at_88%_45%,rgba(56,189,248,.09),transparent_48%),linear-gradient(120deg,#15191a,#111114)]"><div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-lime/40 to-transparent" /></div>
+        <div className="relative h-32 overflow-hidden bg-[radial-gradient(ellipse_at_18%_0%,rgba(217,93,57,.15),transparent_54%),radial-gradient(ellipse_at_88%_45%,rgba(21,128,61,.08),transparent_48%),linear-gradient(120deg,#F2F0EB,#EAE7E0)]"><div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-lime/40 to-transparent" /></div>
         <div className="px-5 pb-5">
           <div className="-mt-8 flex items-end justify-between gap-3">
-            <span className="rounded-full bg-gradient-to-br from-lime via-lime/70 to-sky-400 p-[3px] shadow-[0_0_30px_rgba(163,230,53,.2)]"><UserAvatar currentUser size={82} className="border-4 border-[#111114] text-2xl" /></span>
+            <span className="rounded-full bg-gradient-to-br from-lime via-[#F0B09B] to-[#15803D] p-[3px] shadow-[0_8px_24px_-12px_rgba(168,65,35,.24)]"><UserAvatar currentUser size={82} className="border-4 border-[#FAF9F6] text-2xl" /></span>
             <span className={preferences.profile_visibility ? "rounded-full bg-lime/10 px-3 py-1.5 text-[9px] font-bold text-lime" : "rounded-full bg-zinc-800 px-3 py-1.5 text-[9px] font-bold text-zinc-400"}>
               {preferences.profile_visibility ? "PUBLIC PROFILE" : "PRIVATE PROFILE"}
             </span>
@@ -96,7 +96,7 @@ export default async function ProfilePage() {
             <span className="font-mono text-zinc-500">{profile.xp_points.toLocaleString()} / {rankProgress.next.toLocaleString()} XP · {rankProgress.label}</span>
           </div>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-800">
-            <div className="h-full rounded-full bg-gradient-to-r from-lime to-sky transition-all" style={{ width: rankProgress.progress + "%" }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-[#D95D39] to-[#A84123] transition-all" style={{ width: rankProgress.progress + "%" }} />
           </div>
         </div>
       </section>

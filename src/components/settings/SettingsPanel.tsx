@@ -455,7 +455,7 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
 
       <section className="surface-card rounded-2xl p-5">
         <p className="text-[10px] font-bold tracking-[.18em] text-zinc-500">ABOUT VOWLY</p>
-        <h2 className="mt-2 text-base font-bold">Keep the promise. Together.</h2>
+        <h2 className="mt-2 text-base font-bold">Keep the promise. Never quit alone.</h2>
         <p className="mt-2 text-xs leading-5 text-zinc-500">
           VOWLY is built around private check-ins, small squads and steady personal progress.
         </p>

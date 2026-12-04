@@ -258,6 +258,8 @@ export async function AuthenticatedApp({ children }: Props) {
           currentStreak: profile.current_streak,
           avatarUrl: profile.avatar_url,
           accent: preferences.avatar_accent,
+          graceShields: profile.grace_shields ?? 0,
+          daysTowardShield: profile.consecutive_days_toward_shield ?? 0,
         }}
         preferences={preferences}
         squad={squad}

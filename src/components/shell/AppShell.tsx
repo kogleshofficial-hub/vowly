@@ -36,6 +36,8 @@ interface UserSummary {
   currentStreak: number;
   avatarUrl: string | null;
   accent: string;
+  graceShields?: number;
+  daysTowardShield?: number;
 }
 
 interface TopUser {
@@ -61,7 +63,7 @@ interface AppShellProps {
 
 const navItems = [
   { href: "/dashboard", label: "Home Feed", icon: Home },
-  { href: "/explore", label: "Explore (24h Live)", icon: Compass },
+  { href: "/explore", label: "Explore 24h Live", icon: Compass },
   { href: "/squads", label: "My Squads", icon: Users },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/profile", label: "Profile & Heatmap", icon: UserRound },
@@ -212,11 +214,15 @@ function RightContextPanel({
   topUsers,
   consistencyDays,
   followThroughRate,
+  graceShields,
+  daysTowardShield,
 }: {
   squad: VowlySquad | null;
   topUsers: TopUser[];
   consistencyDays: ConsistencyDay[];
   followThroughRate: number;
+  graceShields: number;
+  daysTowardShield: number;
 }) {
   const { userId, profile } = useVowlyStore();
   const [copied, setCopied] = useState(false);
@@ -238,7 +244,7 @@ function RightContextPanel({
   }
 
   return (
-    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-[#111315]/[0.08] bg-[#FAF9F6]/95 px-5 py-6 xl:flex">
+    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-[#111315]/[0.08] bg-white/80 px-5 py-7 shadow-[-8px_0_28px_-24px_rgba(17,19,21,0.18)] xl:flex">
       <section className="surface-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -259,6 +265,22 @@ function RightContextPanel({
           <span>90-day activity</span>
           <span className="font-mono tabular-nums">{consistencyDays.filter((day) => day.checkedIn).length}/90 days</span>
         </div>
+      </section>
+
+      <section className="surface-card rounded-2xl p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold tracking-[.16em] text-zinc-500">GRACE SHIELD</p>
+            <h3 className="mt-1 text-sm font-bold">Your buffer, earned</h3>
+          </div>
+          <span className="rounded-full bg-[#FEF3C7] px-2.5 py-1.5 font-mono text-[10px] font-extrabold tabular-nums text-[#B45309]">{graceShields}/3</span>
+        </div>
+        <div className="mt-4 grid grid-cols-7 gap-1.5" aria-label={daysTowardShield + " of 7 days toward next Grace Shield"}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <span key={index} className={"h-2 rounded-full " + (index < Math.min(7, daysTowardShield) ? "bg-[#D95D39]" : "bg-[#EAE7E0]")} />
+          ))}
+        </div>
+        <p className="mt-2 text-right font-mono text-[9px] tabular-nums text-zinc-500">{Math.min(7, daysTowardShield)} / 7 days to next shield</p>
       </section>
 
       {profile.showDeadlineCountdown && (
@@ -493,11 +515,11 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col border-r border-[#111315]/[0.08] bg-[#FAF9F6] px-5 py-6 xl:flex">
+      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[252px] flex-col border-r border-[#111315]/[0.08] bg-white/75 px-5 py-7 shadow-[8px_0_28px_-24px_rgba(17,19,21,0.14)] xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
-            Keep the promise.
+            Keep the promise. Never quit alone.
           </p>
         </Link>
         <Link
@@ -506,7 +528,8 @@ export function AppShell({
         >
           <Camera size={17} /> + Check In & Upload Proof
         </Link>
-        <nav className="mt-7 flex flex-col gap-1">
+        <p className="ml-3 mt-8 text-[9px] font-extrabold tracking-[0.16em] text-[#7E8591]">YOUR WORKSPACE</p>
+        <nav className="mt-3 flex flex-col gap-1">
           {navItems.map((item) => {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
@@ -518,7 +541,7 @@ export function AppShell({
               >
                 {active && (
                   <motion.span
-                    layoutId="sidebar-active-pill"
+                    layoutId="nav-pill"
                     className="absolute inset-0 rounded-xl border border-lime/15 bg-lime/[0.07]"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
@@ -529,7 +552,7 @@ export function AppShell({
             );
           })}
         </nav>
-        <div className="mt-auto rounded-2xl border border-white/[0.08] bg-[#111114] p-3">
+        <div className="surface-card mt-auto rounded-2xl p-3">
           <div className="flex items-center gap-2.5">
             <UserAvatar currentUser size={36} />
             <div className="min-w-0 flex-1">
@@ -540,16 +563,16 @@ export function AppShell({
               <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{liveUser.username}</p>
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-3">
-            <span className="text-[10px] text-zinc-500">Profile visibility</span>
-            <span className={profile.isPublic ? "rounded-md bg-lime/10 px-2 py-1 text-[9px] font-bold text-lime" : "rounded-md bg-zinc-800 px-2 py-1 text-[9px] font-bold text-zinc-400"}>
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#111315]/[0.08] pt-3">
+            <div className="min-w-0"><p className="text-[10px] font-semibold text-[#4E545F]">{liveUser.currentStreak} day streak</p><p className="mt-0.5 truncate font-mono text-[9px] tabular-nums text-[#7E8591]">{liveUser.xp.toLocaleString()} XP · {liveUser.graceShields ?? 0} shields</p></div>
+            <span className={profile.isPublic ? "shrink-0 rounded-md bg-lime/10 px-2 py-1 text-[9px] font-bold text-lime" : "shrink-0 rounded-md bg-[#F2F0EB] px-2 py-1 text-[9px] font-bold text-[#4E545F]"}>
               {profile.isPublic ? "PUBLIC" : "PRIVATE"}
             </span>
           </div>
         </div>
       </aside>
 
-      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[248px] xl:pr-[340px]">
+      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[252px] xl:pr-[340px]">
         <div className="mx-auto min-h-screen w-full max-w-[620px] px-4 pb-28 pt-5 sm:px-6 xl:pb-10 xl:pt-7">
           <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 xl:flex">
             <div>
@@ -593,6 +616,8 @@ export function AppShell({
         topUsers={topUsers}
         consistencyDays={consistencyDays}
         followThroughRate={followThroughRate}
+        graceShields={liveUser.graceShields ?? 0}
+        daysTowardShield={liveUser.daysTowardShield ?? 0}
       />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-[#111315]/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">

@@ -206,22 +206,22 @@ export function ProofCard({
   }
 
   return (
-    <article className="surface-card overflow-hidden rounded-[26px] shadow-card-float">
+    <article className="surface-card surface-card-hover overflow-hidden rounded-[24px] shadow-card-float">
       <div className="flex items-start gap-3 px-4 pb-3 pt-4 sm:px-5">
         <UserAvatar name={proof.display_name} username={proof.username} avatarUrl={proof.avatar_url} size={42} currentUser={ownProof} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="max-w-[65%] truncate text-[13px] font-extrabold text-white">{proof.display_name || proof.username}</p>
+            <p className="max-w-[65%] truncate text-[13px] font-extrabold text-[#111315]">{proof.display_name || proof.username}</p>
             <span className="rounded-full border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">{proof.rank_tier || "Initiate"}</span>
-            {proof.peer_witnessed && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-bold text-sky-300">PEER-WITNESSED</span>}
+            {proof.peer_witnessed && <span className="rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-0.5 text-[9px] font-bold text-[#15803D]">PEER-WITNESSED</span>}
           </div>
           <p className="mt-0.5 truncate text-[10px] text-zinc-500">@{proof.username} · {sample ? "community example" : mounted ? relativeTime(proof.created_at) : " "}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="max-w-full truncate rounded-full border border-lime/15 bg-lime/[0.07] px-2.5 py-1 text-[10px] font-semibold text-lime">{proof.habit_title || "Daily vow"}</span>
-            {proof.mission_tag && <span className="rounded-full border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-2 py-1 text-[9px] font-semibold text-[#F08A6B]">{proof.mission_tag}</span>}
-            <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
+            {proof.mission_tag && <span className="rounded-full border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-2 py-1 text-[9px] font-semibold text-[#A84123]">{proof.mission_tag}</span>}
+            <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-[#15803D]" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
             {sample && <span className="rounded-full border border-amber/25 bg-amber/[0.08] px-2 py-1 text-[9px] font-bold text-amber">EXAMPLE POST</span>}
-            {proof.is_comeback && <span className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/[0.09] px-2 py-1 text-[9px] font-bold text-[#F08A6B]">COMEBACK · +25 XP</span>}
+            {proof.is_comeback && <span className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/[0.09] px-2 py-1 text-[9px] font-bold text-[#A84123]">COMEBACK · +25 XP</span>}
           </div>
         </div>
       </div>
@@ -304,7 +304,7 @@ export function ProofCard({
                 type="button"
                 disabled={sample || busy}
                 onClick={() => void react("respect")}
-                className={"inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition active:scale-95 disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/10 bg-white/[0.04] text-zinc-200 hover:border-lime/30")}
+                className={"inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition active:scale-95 disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/10 bg-[#F2F0EB] text-[#4E545F] hover:border-lime/30")}
               >
                 <span className="text-base">👏</span> Fist-bump <span className="font-mono text-[10px]">{counts.respect}</span>
               </button>
@@ -314,9 +314,9 @@ export function ProofCard({
             </div>
             {proof.allowVouch && !sample && <div className="mt-3"><VouchButton proofId={proof.id} initialCount={proof.vouch_count ?? 0} initiallyVouched={Boolean(proof.vouched_by_me)} isOwnProof={ownProof} /></div>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={sample || busy} onClick={() => void react("fire")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.fire ? "border-orange-400/35 bg-orange-400/10 text-orange-200" : "border-white/[0.08] bg-white/[0.03] text-zinc-400")}>🔥 Locked in <span className="ml-1 tabular-nums">{counts.fire}</span></button>
-              <button type="button" disabled={sample || busy} onClick={() => void react("lightning")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.lightning ? "border-sky-400/35 bg-sky-400/10 text-sky-200" : "border-white/[0.08] bg-white/[0.03] text-zinc-400")}>⚡ Unstoppable <span className="ml-1 tabular-nums">{counts.lightning}</span></button>
-              <button type="button" disabled={sample || busy} onClick={() => void react("respect")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/[0.08] bg-white/[0.03] text-zinc-400")}>💪 Respect</button>
+              <button type="button" disabled={sample || busy} onClick={() => void react("fire")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.fire ? "border-orange-400/35 bg-orange-400/10 text-orange-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>🔥 Locked in <span className="ml-1 tabular-nums">{counts.fire}</span></button>
+              <button type="button" disabled={sample || busy} onClick={() => void react("lightning")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.lightning ? "border-sky-400/35 bg-sky-400/10 text-sky-200" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>⚡ Unstoppable <span className="ml-1 tabular-nums">{counts.lightning}</span></button>
+              <button type="button" disabled={sample || busy} onClick={() => void react("respect")} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition disabled:opacity-50 " + (reacted.respect ? "border-lime/35 bg-lime/10 text-lime" : "border-white/[0.08] bg-[#F2F0EB] text-[#4E545F]")}>💪 Respect</button>
             </div>
             {(commentOpen || comments.length > 0) && (
               <div className="mt-4 border-t border-white/[0.06] pt-3">
@@ -335,7 +335,7 @@ export function ProofCard({
                       maxLength={280}
                       placeholder="Add some encouragement..."
                       aria-label="Write a comment"
-                      className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/20 px-3 py-2.5 text-xs text-white outline-none placeholder:text-zinc-600 focus:border-lime/40"
+                      className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#F2F0EB] px-3 py-2.5 text-xs text-[#111315] outline-none placeholder:text-[#7E8591] focus:border-lime/40"
                     />
                     <button type="submit" disabled={!commentBody.trim() || busy || sample} className="rounded-xl bg-lime px-3 text-[10px] font-extrabold text-black disabled:opacity-40">Post</button>
                   </form>

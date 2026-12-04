@@ -405,9 +405,14 @@ export default async function DashboardPage({
             <h2 className="mt-1 text-lg font-bold">{myMembership?.habit_title || preferences?.primary_habit || "Set your daily habit"}</h2>
             <p className="mt-1 text-[11px] text-zinc-500">Small promises, kept one day at a time.</p>
           </div>
-          <span className="rounded-full bg-[#DCFCE7] px-2.5 py-1.5 text-[9px] font-bold text-[#15803D]">
-            {mineToday ? "CHECKED IN" : "READY WHEN YOU ARE"}
-          </span>
+          <div className="flex items-center gap-2">
+            <Link href="/settings#daily-reminders" aria-label="Manage daily check-in reminders" className="flex h-8 w-8 items-center justify-center rounded-full border border-[#111315]/[0.10] bg-white text-[#D95D39]">
+              <Bell size={15} strokeWidth={1.75} />
+            </Link>
+            <span className="rounded-full bg-[#DCFCE7] px-2.5 py-1.5 text-[9px] font-bold text-[#15803D]">
+              {mineToday ? "CHECKED IN" : "READY WHEN YOU ARE"}
+            </span>
+          </div>
         </div>
         <div className="mt-4 grid grid-cols-7 gap-2">
           {weekTracker.map((day) => (

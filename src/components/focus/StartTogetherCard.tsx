@@ -44,9 +44,8 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   useEffect(() => {
     let active = true;
     let channel: RealtimeChannel | null = null;
-    const frame = window.requestAnimationFrame(() => { setMounted(true); setNow(Date.now()); });
+    const frame = window.requestAnimationFrame(() => { setMounted(true); setNow(Date.now()); void load(); });
     const tick = window.setInterval(() => { if (active) setNow(Date.now()); }, 1000);
-    void load();
     const db = createClient();
     channel = db.channel("start-together-" + (squadId ?? "community"))
       .on("postgres_changes", { event: "*", schema: "public", table: "focus_sessions" }, () => { if (active) void load(); })

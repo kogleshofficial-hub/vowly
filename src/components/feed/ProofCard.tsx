@@ -35,6 +35,7 @@ export type ProofFeedItem = {
   created_at: string;
   captured_at: string | null;
   capture_quality_passed: boolean;
+  is_comeback?: boolean;
   is_public: boolean;
   caption: string;
   squad_name?: string | null;
@@ -220,6 +221,7 @@ export function ProofCard({
             {proof.mission_tag && <span className="rounded-full border border-[#D95D39]/20 bg-[#D95D39]/[0.07] px-2 py-1 text-[9px] font-semibold text-[#F08A6B]">{proof.mission_tag}</span>}
             <span className={proof.is_public ? "rounded-full border border-sky-400/20 bg-sky-400/[0.07] px-2 py-1 text-[9px] font-bold text-sky-300" : "rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-zinc-400"}>{proof.is_public ? "PUBLIC" : "SQUAD"}</span>
             {sample && <span className="rounded-full border border-amber/25 bg-amber/[0.08] px-2 py-1 text-[9px] font-bold text-amber">EXAMPLE POST</span>}
+            {proof.is_comeback && <span className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/[0.09] px-2 py-1 text-[9px] font-bold text-[#F08A6B]">COMEBACK · +25 XP</span>}
           </div>
         </div>
       </div>

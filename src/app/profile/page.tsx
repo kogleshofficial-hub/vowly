@@ -13,8 +13,30 @@ type ProofRow = {
   xp_earned: number;
 };
 
-function dateKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
+function dateKey(date: Date, timeZone: string): string {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+  }
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+function addDaysToDateKey(key: string, days: number): string {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
 function getRankProgress(xp: number): { next: number; label: string; progress: number } {
@@ -55,10 +77,11 @@ export default async function ProfilePage() {
   } as VowlyPreferences;
   const proofs = (proofResult.data ?? []) as ProofRow[];
   const datesWithProof = new Map(proofs.map((proof) => [proof.proof_date, proof]));
+  const timeZone = preferences.timezone || "UTC";
+  const todayKey = dateKey(new Date(), timeZone);
+  const firstDayKey = addDaysToDateKey(todayKey, -89);
   const days = Array.from({ length: 90 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (89 - index));
-    const key = dateKey(date);
+    const key = addDaysToDateKey(firstDayKey, index);
     const proof = datesWithProof.get(key);
     return { date: key, proof };
   });

@@ -19,7 +19,7 @@ import {
   X,
   Copy,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { VowlyLogo } from "@/components/ui/VowlyLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { NudgeButton } from "@/components/squad-growth";
@@ -449,6 +449,54 @@ export function AppShell({
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxError, setInboxError] = useState("");
 
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  function openActivityDrawer() {
+    const activeElement = document.activeElement;
+    returnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    setNotificationsOpen(true);
+  }
+
+  useEffect(() => {
+    if (!notificationsOpen) {
+      returnFocusRef.current?.focus();
+      return;
+    }
+
+    const focusFrame = window.requestAnimationFrame(() => drawerCloseRef.current?.focus());
+
+    function handleDrawerKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setNotificationsOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const drawer = document.getElementById("vowly-activity-drawer");
+      const focusable = drawer?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleDrawerKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleDrawerKeyDown);
+    };
+  }, [notificationsOpen, setNotificationsOpen]);
+
   useEffect(() => {
     if (!notificationsOpen) return;
     let active = true;
@@ -573,7 +621,7 @@ export function AppShell({
           </span>
           <button
             type="button"
-            onClick={() => setNotificationsOpen(true)}
+            onClick={openActivityDrawer}
             aria-label="Open recent squad activity"
             aria-expanded={notificationsOpen}
             aria-controls="vowly-activity-drawer"
@@ -688,7 +736,7 @@ export function AppShell({
               </span>
               <button
                 type="button"
-                onClick={() => setNotificationsOpen(true)}
+                onClick={openActivityDrawer}
                 aria-label="Open recent squad activity"
                 aria-expanded={notificationsOpen}
                 aria-controls="vowly-activity-drawer"
@@ -728,7 +776,7 @@ export function AppShell({
           const Icon = item.icon;
           if (item.href === "/verify") {
             return (
-              <Link key={item.href} href={item.href} className="flex items-center justify-center">
+              <Link key={item.href} href={item.href} aria-label="Open camera check-in" className="flex items-center justify-center">
                 <span className="btn-primary flex h-12 w-12 -translate-y-2 items-center justify-center rounded-2xl shadow-[0_0_22px_rgba(163,230,53,.18)]">
                   <Camera size={21} strokeWidth={2.5} />
                 </span>
@@ -739,6 +787,7 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={"flex flex-col items-center justify-center gap-1 text-[9px] font-semibold transition " + (active ? "text-lime" : "text-zinc-500")}
             >
               {item.href === "/profile" ? (
@@ -757,7 +806,7 @@ export function AppShell({
           <>
             <motion.button
               type="button"
-              aria-label="Close notifications"
+              aria-label="Close recent squad activity"
               className="fixed inset-0 z-50 cursor-default bg-black/55 backdrop-blur-[2px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -781,10 +830,11 @@ export function AppShell({
                   <h2 id="vowly-activity-title" className="mt-1 text-base font-bold">Recent activity</h2>
                 </div>
                 <button
+                  ref={drawerCloseRef}
                   type="button"
                   onClick={() => setNotificationsOpen(false)}
-                  aria-label="Close notifications"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] text-zinc-400"
+                  aria-label="Close recent squad activity"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#111315]/[0.10] text-[#525866] transition hover:bg-[#F2F0EB] hover:text-[#111315]"
                 >
                   <X size={17} />
                 </button>

@@ -182,7 +182,7 @@ export function QuickCheckInSheet({
         onClick={() => { setOpen(true); setError(""); setNoteSaved(false); setIsPublic(defaultPublic); }}
         className="tactile-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
       >
-        {alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Check In Now</>}
+        {alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Snap &amp; Check In</>}
       </button>
       {toast && <p role="status" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[95] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 rounded-xl border border-[#15803D]/20 bg-[#DCFCE7] px-4 py-3 text-center text-[11px] font-bold text-[#166534] shadow-lg md:bottom-6">{toast}</p>}
 
@@ -205,7 +205,7 @@ export function QuickCheckInSheet({
                   {!busy && error && <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[#111315]/75 px-3 py-2 text-[10px] text-white">{error}</div>}
                 </div>
                 <button type="button" disabled={busy} onClick={() => void capture()} className="tactile-button mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b disabled:opacity-50">
-                  <Camera size={16} /> {busy ? "Checking your proof..." : "Snap and seal today's vow"}
+                  <Camera size={16} /> {busy ? "Checking your proof..." : "Snap & Check In"}
                 </button>
                 <button type="button" onClick={() => setNoteOpen((value) => !value)} className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#111315]/[0.08] bg-white px-3 py-3 text-left text-[10px] font-semibold text-[#525866]">
                   <span>+ Add a quick note or share setting</span><ChevronDown size={14} className={noteOpen ? "rotate-180 transition" : "transition"} />

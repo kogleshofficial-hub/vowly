@@ -5,7 +5,7 @@ import { Heart, MessageCircle, Settings2 } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
-type Member = { user_id: string; habit_title: string };
+type Member = { user_id: string; habit_title: string; display_name?: string | null; username?: string | null };
 type Peer = { user_id: string; username: string; display_name: string | null; avatar_url: string | null };
 type Pairing = { id: string; buddy_id: string; pairing_mode: "keep" | "auto_rotate" | "manual" };
 type Ping = { id: string; sender_id: string; recipient_id: string; prompt_text: string; created_at: string };
@@ -37,19 +37,25 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       db.from("squad_buddies").select("id,buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).eq("week_start_date", weekStartDate).maybeSingle(),
       db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at").eq("recipient_id", userId).is("reply_text", null).order("created_at", { ascending: false }).limit(2),
     ]);
-    const roster = (memberRows ?? []) as Member[];
-    setMembers(roster);
+    const rosterIds = roster.map((member) => member.user_id);
+    const { data: peerRows } = rosterIds.length
+      ? await db.from("squad_peer_profiles").select("user_id,username,display_name").in("user_id", rosterIds)
+      : { data: [] as { user_id: string; username: string; display_name: string | null }[] };
+    const peerMap = new Map((peerRows ?? []).map((peer) => [peer.user_id, peer]));
+    const namedRoster = roster.map((member) => ({ ...member, ...peerMap.get(member.user_id) }));
+    setMembers(namedRoster);
     let selected = currentPair as Pairing | null;
-    if (!selected && roster.length > 1) {
-      const others = roster.filter((member) => member.user_id !== userId);
-      const { data: history } = await db.from("squad_buddies").select("buddy_id,created_at,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).order("created_at", { ascending: false }).limit(12);
-      const previous = history?.[0] as { buddy_id: string; created_at: string; pairing_mode: Pairing["pairing_mode"] } | undefined;
-      const keepPrevious = previous && previous.pairing_mode !== "auto_rotate" && others.some((member) => member.user_id === previous.buddy_id);
-      const lastUsed = new Map<string, number>();
-      (history ?? []).forEach((row: { buddy_id: string; created_at: string }) => lastUsed.set(row.buddy_id, Date.parse(row.created_at)));
-      others.sort((a, b) => (lastUsed.get(a.user_id) ?? 0) - (lastUsed.get(b.user_id) ?? 0));
-      const candidate = keepPrevious ? others.find((member) => member.user_id === previous.buddy_id) : others[0];
-      if (candidate) {
+    if (!selected && namedRoster.length > 1) {
+      const ordered = [...namedRoster].sort((a, b) => a.user_id.localeCompare(b.user_id));
+      const ownIndex = ordered.findIndex((member) => member.user_id === userId);
+      const { data: history } = await db.from("squad_buddies").select("buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+      const previous = history?.[0] as { buddy_id: string; pairing_mode: Pairing["pairing_mode"] } | undefined;
+      const previousStillActive = previous && namedRoster.some((member) => member.user_id === previous.buddy_id);
+      const rotation = 1 + (Math.floor(Date.parse(weekStartDate + "T00:00:00Z") / 604800000) % (ordered.length - 1));
+      const candidate = previousStillActive && previous.pairing_mode !== "auto_rotate"
+        ? namedRoster.find((member) => member.user_id === previous.buddy_id)
+        : ordered[(ownIndex + rotation) % ordered.length];
+      if (candidate && candidate.user_id !== userId) {
         const { data: inserted } = await db.from("squad_buddies").upsert({
           squad_id: squadId, user_id: userId, buddy_id: candidate.user_id,
           week_start_date: weekStartDate, pairing_mode: previous?.pairing_mode ?? "keep",
@@ -142,7 +148,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
             <button type="button" onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "keep")} className="mt-2 block w-full rounded-lg bg-[#F3F2EE] px-3 py-2 text-left text-[10px]">Keep current buddy</button>
             <label className="mt-2 block text-[9px] text-[#7E8591]">Choose someone from squad
               <select value={pairing?.buddy_id ?? ""} onChange={(event) => void chooseBuddy(event.target.value, "manual")} className="mt-1 w-full rounded-lg border border-[#111315]/10 bg-white p-2 text-xs text-[#111315]">
-                {members.filter((member) => member.user_id !== userId).map((member) => <option key={member.user_id} value={member.user_id}>{member.habit_title}</option>)}
+                {members.filter((member) => member.user_id !== userId).map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.username || "Squad member"} · {member.habit_title}</option>)}
               </select>
             </label>
             <button type="button" onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "auto_rotate")} className="mt-2 block w-full rounded-lg border border-[#D95D39]/20 px-3 py-2 text-left text-[10px]">Allow automatic weekly pairing</button>

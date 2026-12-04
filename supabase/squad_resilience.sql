@@ -362,7 +362,8 @@ begin
   else
     update public.squad_members
     set status = 'active', habit_title = v_habit, daily_deadline_hour = 23,
-        agreed_to_pact = false, agreed_at = null
+        joined_at = now(), agreed_to_pact = false, agreed_at = null,
+        missed_yesterday = false
     where squad_id = v_squad and user_id = v_user;
   end if;
 

@@ -78,7 +78,7 @@ with check (
   and exists (
     select 1 from public.squad_buddies pairing
     where pairing.squad_id = buddy_pings.squad_id
-      and pairing.week_start_date = date_trunc('week', now())::date
+      and pairing.week_start_date between date_trunc('week', now())::date - 1 and date_trunc('week', now())::date + 1
       and ((pairing.user_id = buddy_pings.sender_id and pairing.buddy_id = buddy_pings.recipient_id)
         or (pairing.user_id = buddy_pings.recipient_id and pairing.buddy_id = buddy_pings.sender_id))
   )

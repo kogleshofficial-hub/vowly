@@ -11,6 +11,8 @@ import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/
 import { ProofCard, type ProofComment, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
+import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
+import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -255,6 +257,8 @@ export default async function DashboardPage({
   const timezone = preferences?.timezone || "UTC";
   const today = localDateKey(new Date(), timezone);
   const weekStartKey = addDaysToDateKey(today, -6);
+  const mondayOffset = (new Date(today + "T12:00:00.000Z").getUTCDay() + 6) % 7;
+  const buddyWeekStartKey = addDaysToDateKey(today, -mondayOffset);
   const { data: rawFeed, error: feedError } = await db.rpc("get_vowly_proof_feed", {
     p_squad_id: squad?.id ?? null,
     p_public_only: false,
@@ -399,7 +403,6 @@ export default async function DashboardPage({
           <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members · " + (squad.mission_tag || "Consistency") : "Build a steady routine with people beside you."}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span title="Earned every 7 consecutive check-ins. Automatically protects your streak if you miss 1 day." className="rounded-full border border-[#D95D39]/25 bg-[#D95D39]/10 px-2.5 py-1.5 font-mono text-[10px] font-bold tabular-nums text-[#F08A6B]">🛡️ {profile.grace_shields ?? 1}/3</span>
           <SignOutButton />
         </div>
       </header>
@@ -409,7 +412,11 @@ export default async function DashboardPage({
         <NudgeAlertBanner nudgeId={latestNudge.id} teammateName={nudgeSenderName} />
       )}
 
-      <section className="surface-card rounded-[24px] p-4 sm:p-5">
+      <div className="space-y-3">
+        <StartTogetherCard squadId={squad?.id ?? null} userId={user.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} />
+      </div>
+
+      <section id="daily-vow" className="surface-card rounded-[24px] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-[.16em] text-[#D95D39]">YOUR DAILY VOW</p>
@@ -436,6 +443,7 @@ export default async function DashboardPage({
           ))}
         </div>
         {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
+        {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />
@@ -445,10 +453,10 @@ export default async function DashboardPage({
 
       {squad ? (
         <>
-          <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
-          <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
+          <section className="surface-card rounded-[24px] p-4 sm:p-5">
+            <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
 
-          {pendingMembers.length > 0 && (
+          {false && pendingMembers.length > 0 && (
             <section className="surface-card rounded-2xl p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">SUPPORT YOUR SQUADMATES</p>
@@ -466,7 +474,7 @@ export default async function DashboardPage({
             </section>
           )}
 
-          <section id="home-feed">
+          <section id="home-feed" className="mt-4">
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
                 <p className="text-[10px] font-black tracking-[.2em] text-lime">LIVE FROM YOUR CIRCLE</p>
@@ -477,7 +485,7 @@ export default async function DashboardPage({
             {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
             {todaysProofs.length > 0 ? (
               <div className="space-y-5">
-                {todaysProofs.map((entry) => (
+                {entries.slice(0, 20).map((entry) => (
                   <div key={entry.id} className="space-y-2">
                     <ProofCard proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />
                     {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} proofId={entry.id} context={entry.is_comeback ? "comeback" : "checked-in"} />}
@@ -492,6 +500,7 @@ export default async function DashboardPage({
                 <p className="mt-3 text-[10px] text-[#7E8591]">Your verified check-in will appear here.</p>
               </div>
             )}
+          </section>
           </section>
 
         </>

@@ -46,6 +46,12 @@ export function QuickCheckInSheet({
   const [toast, setToast] = useState("");
 
   useEffect(() => {
+    const openFromFocus = () => setOpen(true);
+    window.addEventListener("vowly:open-checkin", openFromFocus);
+    return () => window.removeEventListener("vowly:open-checkin", openFromFocus);
+  }, []);
+
+  useEffect(() => {
     if (!open) {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;

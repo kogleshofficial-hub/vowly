@@ -533,7 +533,7 @@ export default async function DashboardPage({
             <section className="surface-card rounded-2xl p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[10px] font-black tracking-[.16em] text-zinc-500">SUPPORT YOUR SQUADMATES</p>
-                <span className="text-[9px] text-amber">{pendingMembers.length} awaiting today's vow</span>
+                <span className="text-[9px] text-amber">{pendingMembers.length} awaiting today&apos;s vow</span>
               </div>
               <div className="mt-3 space-y-3">
                 {pendingMembers.map((member) => (

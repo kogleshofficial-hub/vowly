@@ -5,20 +5,36 @@ import { useRouter } from "next/navigation";
 import { Check, Heart, Send } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-const notes = [
-  { message: "No stress about yesterday, lock in today", label: "No stress" },
-  { message: "Keeping your spot warm for today's check-in", label: "Your spot is here" },
-  { message: "One day at a time, let's finish strong", label: "Finish strong" },
-] as const;
+type SupportContext = "checked-in" | "comeback" | "pending";
+
+const notes: Record<SupportContext, readonly string[]> = {
+  "checked-in": [
+    "One day at a time, let's finish strong",
+    "Keeping your spot warm for today's check-in",
+    "No stress about yesterday, lock in today",
+  ],
+  comeback: [
+    "No stress about yesterday, lock in today",
+    "One day at a time, let's finish strong",
+    "Keeping your spot warm for today's check-in",
+  ],
+  pending: [
+    "Keeping your spot warm for today's check-in",
+    "One day at a time, let's finish strong",
+    "No stress about yesterday, lock in today",
+  ],
+};
 
 export function SupportiveNoteButtons({
   squadId,
   recipientId,
   proofId,
+  context = "pending",
 }: {
   squadId: string;
   recipientId: string;
   proofId?: string;
+  context?: SupportContext;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -72,15 +88,15 @@ export function SupportiveNoteButtons({
     <div className="mt-2 w-full rounded-2xl border border-[#111315]/[0.08] bg-white p-3 shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)]">
       <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-[.12em] text-[#7E8591]"><Heart size={13} strokeWidth={1.75} /> A NOTE THAT FEELS HUMAN</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {notes.map((note) => (
+        {notes[context].map((message) => (
           <button
-            key={note.message}
+            key={message}
             type="button"
             disabled={busy || sent}
-            onClick={() => void send(note.message)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#111315]/[0.08] bg-[#FAF9F6] px-3 py-2 text-[10px] font-semibold text-[#33383F] transition hover:border-[#D95D39]/35 hover:bg-[#F2F0EB] active:scale-[.98] disabled:opacity-50"
+            onClick={() => void send(message)}
+            className="inline-flex min-h-9 items-center rounded-xl border border-[#111315]/[0.08] bg-[#FAF9F6] px-3 py-2 text-left text-[9px] font-semibold text-[#33383F] transition hover:border-[#D95D39]/35 hover:bg-[#F2F0EB] active:scale-[.98] disabled:opacity-50"
           >
-            <Send size={10} strokeWidth={1.75} /> {note.label}
+            {message}
           </button>
         ))}
       </div>

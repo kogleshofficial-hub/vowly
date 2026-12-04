@@ -8,7 +8,7 @@ import { SignOutButton } from "@/components/sign-out";
 import { NudgeAlertBanner } from "@/components/squad-growth";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
-import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
+import { ProofCard, type ProofComment, type ProofFeedItem } from "@/components/feed/ProofCard";
 import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
@@ -192,7 +192,7 @@ export default async function DashboardPage({
 
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone,reminder_time").eq("user_id", user.id).maybeSingle(),
+    db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone,reminder_time,profile_visibility").eq("user_id", user.id).maybeSingle(),
     db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
@@ -276,6 +276,10 @@ export default async function DashboardPage({
   const viewerVouched = new Set((vouchRows ?? []).filter((row) => row.witness_id === user.id).map((row) => row.proof_id));
   const mineToday = rawEntries.some((entry) => entry.user_id === user.id && entry.proof_date === today);
 
+  const { data: encouragementRows } = squad
+    ? await db.from("squad_encouragements").select("id,sender_id,recipient_id,message,created_at").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(20)
+    : { data: [] as { id: string; sender_id: string; recipient_id: string; message: string; created_at: string }[] };
+
   const entries: SignedFeedItem[] = await Promise.all(rawEntries.map(async (entry) => {
     const locked = Boolean(
       squad &&
@@ -283,10 +287,32 @@ export default async function DashboardPage({
       entry.user_id !== user.id &&
       entry.squad_id === squad.id
     );
+    const supportComments: ProofComment[] = (encouragementRows ?? [])
+      .filter((note) => note.recipient_id === entry.user_id)
+      .slice(0, 2)
+      .map((note) => {
+        const sender = peerMap.get(note.sender_id);
+        return {
+          id: "encouragement-" + note.id,
+          username: sender?.username || "teammate",
+          display_name: sender?.display_name || sender?.username || "A teammate",
+          body: note.message,
+          created_at: note.created_at,
+        };
+      });
+    const base = {
+      ...entry,
+      recent_comments: [...(entry.recent_comments ?? []), ...supportComments].slice(-3),
+      comment_count: (entry.comment_count ?? 0) + supportComments.length,
+      is_comeback: comebackProofIds.has(entry.id),
+      locked,
+      allowVouch: Boolean(squad && entry.squad_id === squad.id),
+      vouched_by_me: viewerVouched.has(entry.id),
+    };
     const path = locked ? entry.preview_image_path : entry.image_path;
-    if (!path) return { ...entry, is_comeback: comebackProofIds.has(entry.id), imageUrl: null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+    if (!path) return { ...base, imageUrl: null };
     const { data } = await db.storage.from("proof-images").createSignedUrl(path, 600);
-    return { ...entry, is_comeback: comebackProofIds.has(entry.id), imageUrl: data?.signedUrl ?? null, locked, allowVouch: Boolean(squad && entry.squad_id === squad.id), vouched_by_me: viewerVouched.has(entry.id) };
+    return { ...base, imageUrl: data?.signedUrl ?? null };
   }));
 
   const todaysProofs = entries.filter((entry) => entry.proof_date === today);
@@ -317,9 +343,6 @@ export default async function DashboardPage({
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
   const pendingMembers = members.filter((member) => member.user_id !== user.id && !todaysProofs.some((proof) => proof.user_id === member.user_id));
-  const { data: encouragementRows } = squad
-    ? await db.from("squad_encouragements").select("id,sender_id,recipient_id,message,created_at").eq("squad_id", squad.id).order("created_at", { ascending: false }).limit(5)
-    : { data: [] as { id: string; sender_id: string; recipient_id: string; message: string; created_at: string }[] };
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -412,7 +435,7 @@ export default async function DashboardPage({
             </div>
           ))}
         </div>
-        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} /> : <Link href="/squads" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
+        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="/squads" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />
@@ -422,9 +445,6 @@ export default async function DashboardPage({
 
       {squad ? (
         <>
-          <div className="rounded-xl border border-[#D95D39]/15 bg-[#FAF9F6] px-3 py-2.5 text-[10px] font-semibold text-[#A84123]">
-            Resilience Rule · Teammate off-days never reset your personal streak.
-          </div>
           <SquadActivityPulse squadId={squad.id} initialEvents={activityEvents} />
           <SquadStories stories={storyMembers} inviteCode={squad.invite_code} currentUserId={user.id} />
 
@@ -439,7 +459,7 @@ export default async function DashboardPage({
                   <div key={member.id} className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
                     <p className="text-[10px] font-semibold text-zinc-300">{peerMap.get(member.user_id)?.display_name || peerMap.get(member.user_id)?.username || "Squad member"}</p>
                     <p className="mt-1 text-[9px] text-zinc-500">{member.missed_yesterday ? "A gentle return is always welcome." : member.habit_title}</p>
-                    <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} />
+                    <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} context={member.missed_yesterday ? "comeback" : "pending"} />
                   </div>
                 ))}
               </div>
@@ -452,15 +472,15 @@ export default async function DashboardPage({
                 <p className="text-[10px] font-black tracking-[.2em] text-lime">LIVE FROM YOUR CIRCLE</p>
                 <h2 className="mt-1 text-lg font-black">Squad feed</h2>
               </div>
-              <span className="text-[10px] text-zinc-600">{entries.length} check-ins</span>
+              <span className="font-mono text-[10px] text-zinc-600">{checkedInCount}/{members.length} checked in</span>
             </div>
             {feedError && <p role="alert" className="mb-3 rounded-xl border border-amber-400/20 px-3 py-2 text-[11px] text-amber-200">The feed could not refresh. Pull to retry.</p>}
-            {entries.length > 0 ? (
+            {todaysProofs.length > 0 ? (
               <div className="space-y-5">
-                {entries.map((entry) => (
+                {todaysProofs.map((entry) => (
                   <div key={entry.id} className="space-y-2">
                     <ProofCard proof={entry} currentUserId={user.id} squadStatus={checkedInCount + "/" + members.length + " Checked In"} />
-                    {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} proofId={entry.id} />}
+                    {entry.user_id !== user.id && !entry.locked && squad && <SupportiveNoteButtons squadId={squad.id} recipientId={entry.user_id} proofId={entry.id} context={entry.is_comeback ? "comeback" : "checked-in"} />}
                   </div>
                 ))}
               </div>

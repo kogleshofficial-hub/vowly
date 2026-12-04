@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, ChevronDown, LoaderCircle, X } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, FileText, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame } from "@/lib/smartVerify";
 
@@ -23,10 +23,14 @@ export function QuickCheckInSheet({
   squadId,
   habitTitle,
   alreadyCheckedIn,
+  defaultPublic = false,
+  today,
 }: {
   squadId: string;
   habitTitle: string;
   alreadyCheckedIn: boolean;
+  defaultPublic?: boolean;
+  today: string;
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,8 +40,10 @@ export function QuickCheckInSheet({
   const [error, setError] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const [caption, setCaption] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
-  const [sealed, setSealed] = useState(false);
+  const [isPublic, setIsPublic] = useState(defaultPublic);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     if (!open) {
@@ -75,6 +81,41 @@ export function QuickCheckInSheet({
     };
   }, [open]);
 
+  useEffect(() => {
+    setIsPublic(defaultPublic);
+  }, [defaultPublic]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  async function savePrivateHonorNote() {
+    if (noteBusy || alreadyCheckedIn) return;
+    setNoteBusy(true);
+    setError("");
+    setNoteSaved(false);
+    try {
+      const db = createClient();
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) throw new Error("Please sign in again.");
+      const { error: noteError } = await db.from("daily_vow_notes").insert({
+        user_id: user.id,
+        squad_id: squadId,
+        habit_title: habitTitle,
+        proof_date: today,
+        body: "I completed this vow today without a camera photo.",
+      });
+      if (noteError) throw noteError;
+      setNoteSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The private note could not be saved.");
+    } finally {
+      setNoteBusy(false);
+    }
+  }
+
   async function capture() {
     if (!videoRef.current || busy || alreadyCheckedIn) return;
     setBusy(true);
@@ -106,18 +147,24 @@ export function QuickCheckInSheet({
           caption: caption.trim(),
         }),
       });
-      const result = await response.json() as { error?: string; captureQualityPassed?: boolean; proofHash?: string };
+      const result = await response.json() as { error?: string; proofId?: string; captureQualityPassed?: boolean; proofHash?: string };
       if (!response.ok) throw new Error(result.error || "Proof submission failed.");
-      if (!result.captureQualityPassed || result.proofHash !== frame.proofHash) throw new Error("The server could not confirm this camera frame. Please retake it.");
-      setSealed(true);
+      if (!result.proofId || !result.captureQualityPassed || result.proofHash !== frame.proofHash) {
+        throw new Error("The server could not confirm this camera frame. Please retake it.");
+      }
+      const { data: updatedProfile } = await db.from("profiles")
+        .select("current_streak")
+        .eq("id", user.id)
+        .maybeSingle();
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setOpen(false);
+      setCaption("");
+      setIsPublic(defaultPublic);
+      setToast(updatedProfile?.current_streak
+        ? "Vow sealed · Day " + updatedProfile.current_streak + " streak alive"
+        : "Vow sealed · Your check-in is saved");
       router.refresh();
-      window.setTimeout(() => {
-        setOpen(false);
-        setSealed(false);
-        setCaption("");
-        setIsPublic(false);
-      }, 1100);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not submit this proof.");
     } finally {
@@ -130,30 +177,25 @@ export function QuickCheckInSheet({
       <button
         type="button"
         disabled={alreadyCheckedIn}
-        onClick={() => { setOpen(true); setError(""); }}
+        onClick={() => { setOpen(true); setError(""); setNoteSaved(false); setIsPublic(defaultPublic); }}
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
       >
         {alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Check In Now</>}
       </button>
+      {toast && <p role="status" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[95] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 rounded-xl border border-[#15803D]/20 bg-[#DCFCE7] px-4 py-3 text-center text-[11px] font-bold text-[#166534] shadow-lg md:bottom-6">{toast}</p>}
+
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#111315]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="quick-checkin-title" className="w-full max-w-[520px] overflow-hidden rounded-t-[28px] border border-[#111315]/10 bg-[#FAF9F6] p-4 text-[#111315] shadow-2xl sm:rounded-[28px] sm:p-5">
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#111315]/55 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy && !noteBusy) setOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="quick-checkin-title" className="max-h-[94svh] w-full max-w-[520px] overflow-y-auto rounded-t-[28px] border border-[#111315]/10 bg-[#FAF9F6] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-[#111315] shadow-2xl sm:rounded-[28px] sm:p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[9px] font-bold tracking-[.16em] text-[#A84123]">DAILY VOW · QUICK CAPTURE</p>
                 <h2 id="quick-checkin-title" className="mt-1 text-lg font-extrabold">Show up for today.</h2>
               </div>
-              <button type="button" aria-label="Close check-in" disabled={busy} onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#111315]/10 bg-white text-[#525866] disabled:opacity-40"><X size={17} /></button>
+              <button type="button" aria-label="Close check-in" disabled={busy || noteBusy} onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#111315]/10 bg-white text-[#525866] disabled:opacity-40"><X size={17} /></button>
             </div>
             <p className="mt-1 text-[11px] text-[#525866]">{habitTitle}</p>
-            {sealed ? (
-              <div role="status" className="mt-4 rounded-2xl border border-[#15803D]/15 bg-[#DCFCE7] px-4 py-6 text-center">
-                <CheckCircle2 size={30} className="mx-auto text-[#15803D]" />
-                <p className="mt-2 text-sm font-extrabold text-[#166534]">Vow sealed · Streak protected</p>
-                <p className="mt-1 text-[10px] text-[#166534]">Your squad can now see your check-in.</p>
-              </div>
-            ) : (
-              <>
+            <>
                 <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl bg-[#111315]">
                   <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
                   <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/35" />
@@ -177,9 +219,17 @@ export function QuickCheckInSheet({
                     </label>
                   </div>
                 )}
-                <p className="mt-3 text-center text-[9px] leading-4 text-[#7E8591]">Camera proof is verified on this device and by VOWLY. No external AI service is used.</p>
-              </>
-            )}
+                <div className="mt-3 rounded-xl border border-[#D95D39]/15 bg-[#FDF3EF] p-3">
+                  <div className="flex items-center gap-2"><FileText size={14} className="text-[#A84123]" /><p className="text-[10px] font-extrabold text-[#111315]">No photo? Save a private honor note.</p></div>
+                  <p className="mt-1.5 text-[9px] leading-5 text-[#4E545F]">This saves a private reflection only. The current streak system requires verified camera proof, so a note does not seal a streak day.</p>
+                  <button type="button" disabled={noteBusy || alreadyCheckedIn} onClick={() => void savePrivateHonorNote()} className="mt-2 flex min-h-9 items-center gap-2 rounded-lg border border-[#D95D39]/25 bg-white px-3 py-2 text-[9px] font-extrabold text-[#A84123] disabled:opacity-50">
+                    {noteBusy ? <LoaderCircle size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                    {noteBusy ? "Saving privately" : noteSaved ? "Private note saved" : "1-Tap Honor Note · No Photo"}
+                  </button>
+                  {noteSaved && <p role="status" className="mt-2 text-[9px] font-semibold text-[#166534]">Saved privately. Your streak is unchanged.</p>}
+                </div>
+                <p className="mt-3 text-center text-[9px] leading-4 text-[#7E8591]">Camera checks confirm image quality and file integrity. They do not confirm that a habit happened.</p>
+              </>}
           </section>
         </div>
       )}

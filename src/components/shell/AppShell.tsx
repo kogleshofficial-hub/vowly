@@ -252,7 +252,7 @@ function RightContextPanel({
   }
 
   return (
-    <aside className="fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-[#111315]/[0.08] bg-white/80 px-5 py-7 shadow-[-8px_0_28px_-24px_rgba(17,19,21,0.18)] xl:flex">
+    <aside className="hardware-context-rail fixed right-0 top-0 hidden h-screen w-[340px] flex-col gap-4 overflow-y-auto border-l border-[#111315]/[0.08] bg-white/80 px-5 py-7 shadow-[-8px_0_28px_-24px_rgba(17,19,21,0.18)] xl:flex">
       <section className="surface-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -608,8 +608,8 @@ export function AppShell({
   const activeLabel = navItems.find((item) => isActive(pathname, item.href))?.label ?? "Home Feed";
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[#111315]/[0.08] bg-[#FAF9F6]/85 px-4 backdrop-blur-xl xl:hidden">
+    <div className="vowly-app-shell min-h-screen bg-canvas text-ink">
+      <header className="hardware-topbar fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-[#111315]/[0.08] bg-[#FAF9F6]/85 px-4 backdrop-blur-xl xl:hidden">
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
           <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
@@ -663,7 +663,7 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="fixed left-0 top-0 z-30 hidden h-screen w-[252px] flex-col border-r border-[#111315]/[0.08] bg-white/75 px-5 py-7 shadow-[8px_0_28px_-24px_rgba(17,19,21,0.14)] xl:flex">
+      <aside className="hardware-nav-rail fixed left-0 top-0 z-30 hidden h-screen w-[252px] flex-col border-r border-[#111315]/[0.08] bg-white/75 px-5 py-7 shadow-[8px_0_28px_-24px_rgba(17,19,21,0.14)] xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
@@ -770,7 +770,7 @@ export function AppShell({
         daysTowardShield={liveUser.daysTowardShield ?? 0}
       />
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-[#111315]/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
+      <nav className="hardware-mobile-tabs fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-[#111315]/[0.08] bg-[#FAF9F6]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl xl:hidden">
         {mobileItems.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
@@ -822,7 +822,7 @@ export function AppShell({
               role="dialog"
               aria-modal="true"
               aria-labelledby="vowly-activity-title"
-              className="fixed bottom-0 right-0 top-0 z-[60] w-full max-w-sm overflow-y-auto border-l border-[#111315]/[0.08] bg-white p-5 text-[#111315] shadow-2xl"
+              className="hardware-drawer fixed bottom-0 right-0 top-0 z-[60] w-full max-w-sm overflow-y-auto border-l border-[#111315]/[0.08] bg-white p-5 text-[#111315] shadow-2xl"
             >
               <div className="flex items-center justify-between">
                 <div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, ChevronDown, FileText, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame } from "@/lib/smartVerify";
+import { AbsenceCheckInModal } from "@/components/commitment/AbsenceCheckInModal";
 
 async function makePreview(video: HTMLVideoElement): Promise<Blob> {
   if (!video.videoWidth || !video.videoHeight) throw new Error("Camera is still starting. Try again.");
@@ -23,12 +24,14 @@ export function QuickCheckInSheet({
   squadId,
   habitTitle,
   alreadyCheckedIn,
+  isPaused = false,
   defaultPublic = false,
   today,
 }: {
   squadId: string;
   habitTitle: string;
   alreadyCheckedIn: boolean;
+  isPaused?: boolean;
   defaultPublic?: boolean;
   today: string;
 }) {
@@ -119,7 +122,7 @@ export function QuickCheckInSheet({
   }
 
   async function capture() {
-    if (!videoRef.current || busy || alreadyCheckedIn) return;
+    if (!videoRef.current || busy || alreadyCheckedIn || isPaused) return;
     setBusy(true);
     setError("");
     try {
@@ -178,12 +181,13 @@ export function QuickCheckInSheet({
     <>
       <button
         type="button"
-        disabled={alreadyCheckedIn}
+        disabled={alreadyCheckedIn || isPaused}
         onClick={() => { setOpen(true); setError(""); setNoteSaved(false); setIsPublic(defaultPublic); }}
         className="tactile-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
       >
-        {alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Snap &amp; Check In</>}
+        {isPaused ? <><CheckCircle2 size={16} /> COMMITMENT PAUSED</> : alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Snap &amp; Check In</>}
       </button>
+      <AbsenceCheckInModal squadId={squadId} disabled={alreadyCheckedIn || isPaused} />
       {toast && <p role="status" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-[95] w-[calc(100%-2rem)] max-w-[420px] -translate-x-1/2 rounded-xl border border-[#15803D]/20 bg-[#DCFCE7] px-4 py-3 text-center text-[11px] font-bold text-[#166534] shadow-lg md:bottom-6">{toast}</p>}
 
       {open && (

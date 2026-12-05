@@ -346,6 +346,8 @@ export async function AuthenticatedApp({ children }: Props) {
         topUsers={topUsers}
         consistencyDays={consistencyDays}
         followThroughRate={followThroughRate}
+        totalVowsCompleted={totalVowsCompleted}
+        bestStreakEver={bestStreakEver}
       >
         {children}
       </AppShell>

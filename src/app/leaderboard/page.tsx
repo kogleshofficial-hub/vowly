@@ -39,6 +39,6 @@ export default async function LeaderboardPage() {
         {entry.rank_position === 1 && <Flame className="text-amber" size={16} />}
       </div>)}</div>}
     <p className="mt-6 text-center text-[11px] leading-5 text-zinc-600">Only display name, avatar, XP, streak and rank are shown. Email and proof photos are never displayed here.</p>
-    <footer className="mt-8 border-t border-[#111315]/[0.08] pt-4 text-center text-[10px] text-[#868C98]">© 2026 VOWLY · Prove Your Word</footer>
+    <footer className="mt-8 border-t border-[#111315]/[0.08] pt-4 text-center text-[10px] text-[#868C98]">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</footer>
   </main>;
 }

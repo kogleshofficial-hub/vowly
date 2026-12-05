@@ -166,7 +166,7 @@ function AdjustCommitmentSheetContent({
             role="dialog"
             aria-modal="true"
             aria-labelledby="adjust-commitment-title"
-            className="h-[min(92svh,760px)] w-full max-w-xl overflow-y-auto rounded-t-[26px] border border-white/[0.08] bg-[#141418] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-zinc-100 shadow-2xl sm:h-full sm:rounded-[26px]"
+            className="h-[min(92svh,760px)] w-full max-w-xl overflow-y-auto rounded-t-[26px] border border-zinc-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-zinc-950 shadow-[0_20px_50px_rgba(0,0,0,.12)] sm:h-full sm:rounded-[26px]"
           >
             <div className="flex items-start justify-between gap-4">
               <div>

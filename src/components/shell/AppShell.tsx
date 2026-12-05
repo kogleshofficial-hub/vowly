@@ -70,11 +70,10 @@ interface AppShellProps {
 }
 
 const navItems = [
-  { href: "/dashboard", label: "Home Feed", icon: Home },
-  { href: "/explore", label: "Explore 24h Live", icon: Compass },
-  { href: "/squads", label: "My Squads", icon: Users },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/profile", label: "Profile & Heatmap", icon: UserRound },
+  { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/explore", label: "Explore 24h", icon: Compass },
+  { href: "/squads", label: "Squads", icon: Users },
+  { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -389,7 +388,7 @@ function RightContextPanel({
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 py-2.5 text-xs font-semibold text-zinc-300 transition hover:border-lime/40 hover:text-lime active:scale-[.98]"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? "Copied" : "Copy invite link"}
+              {copied ? "Copied" : "Private invite link"}
             </button>
           </>
         ) : (
@@ -397,6 +396,20 @@ function RightContextPanel({
             Open squad setup
           </Link>
         )}
+      </section>
+
+      <section className="surface-card rounded-2xl p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold tracking-[.16em] text-zinc-500">WEEKLY REVIEW</p>
+            <h3 className="mt-1 text-sm font-bold text-zinc-950">Weekly Squad Recap</h3>
+            <p className="mt-1 text-[10px] leading-5 text-zinc-500">Review your squad's real check-ins, returns and shared rhythm.</p>
+          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Clock3 size={17} /></span>
+        </div>
+        <Link href="/squads" className="mt-4 flex min-h-10 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-[10px] font-semibold text-zinc-700 transition hover:border-emerald-300 hover:text-emerald-700">
+          Open squad recap <ArrowRight size={13} className="ml-2" />
+        </Link>
       </section>
 
       <section className="surface-card surface-card-hover rounded-2xl p-4">
@@ -438,8 +451,8 @@ function RightContextPanel({
         <p className="text-[10px] leading-5 text-zinc-600">
           VOWLY · Prove Your Word
         </p>
-        <p className="text-[10px] text-zinc-600">
-          © 2026 VOWLY · Prove Your Word
+        <p className="text-[10px] leading-5 text-zinc-500">
+          © 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.
         </p>
       </div>
     </aside>
@@ -650,6 +663,9 @@ export function AppShell({
           <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-2.5 py-1.5 text-[10px] font-bold text-amber">
             <Flame size={11} className="mr-1 inline" />{liveUser.currentStreak}d
           </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[9px] font-semibold text-emerald-800">
+            <ShieldCheck size={11} />{liveUser.graceShields ?? 0}
+          </span>
           <span className="rounded-full border border-white/[0.08] px-2.5 py-1.5 font-mono text-[10px] text-lime">
             {liveUser.xp.toLocaleString("en-US")} XP
           </span>
@@ -697,7 +713,7 @@ export function AppShell({
         <UserAvatar currentUser size={36} />
       </aside>
 
-      <aside className="hardware-nav-rail fixed left-0 top-0 z-30 hidden h-screen w-[252px] flex-col border-r border-[#111315]/[0.08] bg-white/75 px-5 py-7 shadow-[8px_0_28px_-24px_rgba(17,19,21,0.14)] xl:flex">
+      <aside className="hardware-nav-rail fixed left-0 top-0 z-30 hidden h-screen w-[248px] flex-col border-r border-[#111315]/[0.08] bg-white/75 px-5 py-7 shadow-[8px_0_28px_-24px_rgba(17,19,21,0.14)] xl:flex">
         <Link href="/dashboard" className="block">
           <VowlyLogo size="lg" />
           <p className="ml-[50px] mt-1 text-[10px] tracking-wide text-zinc-500">
@@ -708,7 +724,7 @@ export function AppShell({
           href="/verify"
           className="btn-primary mt-8 flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm transition"
         >
-          <Camera size={17} /> + Check In & Upload Proof
+          <Camera size={17} /> + Quick Check-In
         </Link>
         <p className="ml-3 mt-8 text-[9px] font-extrabold tracking-[0.16em] text-[#7E8591]">YOUR WORKSPACE</p>
         <nav className="mt-3 flex flex-col gap-1">
@@ -754,7 +770,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[252px] xl:pr-[340px]">
+      <div className="mx-auto min-h-screen w-full pt-14 xl:pt-0 xl:pl-[248px] xl:pr-[340px]">
         <div className="mx-auto min-h-screen w-full max-w-[620px] px-4 pb-28 pt-5 sm:px-6 xl:pb-10 xl:pt-7">
           <div className="mb-5 hidden items-center justify-between border-b border-white/[0.06] pb-4 xl:flex">
             <div>
@@ -789,8 +805,8 @@ export function AppShell({
             </div>
           )}
 
-          <footer className="mt-10 border-t border-white/[0.06] pt-4 text-center text-[10px] text-zinc-600">
-            © 2026 VOWLY · Prove Your Word
+          <footer className="architectural-footer mt-10 border-t border-zinc-200 pt-4">
+            © 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.
           </footer>
         </div>
       </div>

@@ -106,7 +106,7 @@ export function WeeklyRecapDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="vowly-weekly-recap-title"
-            className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col border-l border-white/[0.10] bg-[#0C0C0F] shadow-2xl"
+            className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-[0_20px_60px_rgba(0,0,0,.12)]"
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-5 sm:px-7">
               <div>

@@ -363,7 +363,7 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <p className="mt-5 text-center text-[10px] text-[#868C98]">© 2026 VOWLY · Prove Your Word</p>
+          <p className="mt-5 text-center text-[10px] text-[#868C98]">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</p>
           <span className="sr-only">{mounted ? "Authentication form ready" : "Preparing authentication form"}</span>
         </section>
       </div>

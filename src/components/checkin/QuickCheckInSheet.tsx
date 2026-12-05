@@ -183,7 +183,7 @@ export function QuickCheckInSheet({
         type="button"
         disabled={alreadyCheckedIn || isPaused}
         onClick={() => { setOpen(true); setError(""); setNoteSaved(false); setIsPublic(defaultPublic); }}
-        className="tactile-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white shadow-[0_1px_2px_rgba(17,19,21,.04),0_8px_24px_-12px_rgba(17,19,21,.08)] transition active:translate-y-[2px] active:border-b disabled:cursor-default disabled:border-[#15803D] disabled:bg-[#DCFCE7] disabled:text-[#15803D]"
+        className="btn-verified mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs disabled:cursor-default disabled:border-emerald-700 disabled:bg-emerald-100 disabled:text-emerald-800"
       >
         {isPaused ? <><CheckCircle2 size={16} /> COMMITMENT PAUSED</> : alreadyCheckedIn ? <><CheckCircle2 size={16} /> CHECKED IN TODAY</> : <><Camera size={16} /> Snap &amp; Check In</>}
       </button>
@@ -202,13 +202,13 @@ export function QuickCheckInSheet({
             </div>
             <p className="mt-1 text-[11px] text-[#525866]">{habitTitle}</p>
             <>
-                <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl bg-[#111315]">
+                <div className="viewfinder-frame hardware-module relative mt-4 aspect-[4/3] rounded-2xl">
                   <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
-                  <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/35" />
+                  <div className="viewfinder-brackets" />
                   {busy && <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#111315]/55 text-white backdrop-blur-sm"><LoaderCircle size={25} className="animate-spin" /><span className="mt-2 text-[10px] font-semibold">Verifying your live frame</span></div>}
                   {!busy && error && <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[#111315]/75 px-3 py-2 text-[10px] text-white">{error}</div>}
                 </div>
-                <button type="button" disabled={busy} onClick={() => void capture()} className="tactile-button mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void capture()} className="btn-verified mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs disabled:opacity-50">
                   <Camera size={16} /> {busy ? "Checking your proof..." : "Snap & Check In"}
                 </button>
                 <button type="button" onClick={() => setNoteOpen((value) => !value)} className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#111315]/[0.08] bg-white px-3 py-3 text-left text-[10px] font-semibold text-[#525866]">

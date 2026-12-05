@@ -70,7 +70,7 @@ export default async function SharePage({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center border-x border-zinc-800/80 bg-ink p-5">
-      <article className="relative flex aspect-[9/16] w-full flex-col justify-between overflow-hidden rounded-[2rem] border border-zinc-700 bg-[radial-gradient(ellipse_at_50%_38%,rgba(163,230,53,.15),transparent_55%),#121215] p-7">
+      <article className="dark-hardware relative flex aspect-[9/16] w-full flex-col justify-between overflow-hidden rounded-[2rem] border border-zinc-700 bg-[radial-gradient(ellipse_at_50%_38%,rgba(16,185,129,.15),transparent_55%),#121215] p-7">
         <div>
           <p className="text-sm font-black tracking-[.3em]">VOWLY<span className="text-lime">.</span></p>
           <p className="mt-20 text-xs font-bold tracking-[.2em] text-lime">LIVE CHECK-IN</p>

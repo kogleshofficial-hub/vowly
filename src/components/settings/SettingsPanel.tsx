@@ -570,8 +570,8 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         <p className="mt-2 text-xs leading-5 text-zinc-500">
           VOWLY is built around private check-ins, small squads and steady personal progress.
         </p>
-        <p className="mt-4 text-xs font-semibold text-zinc-300">Founded by Koglesh R. Murugan</p>
-        <p className="mt-2 text-[10px] text-zinc-600">© 2026 VOWLY · Prove Your Word</p>
+        <p className="mt-4 text-xs font-semibold text-zinc-700">Founded by Koglesh R. Murugan</p>
+        <p className="mt-2 text-[10px] leading-5 text-zinc-500">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</p>
       </section>
 
       {(message || error) && (

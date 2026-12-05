@@ -272,7 +272,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
 
   const canOpenComposer = !activeSession || sessionComplete;
   return (
-    <section className="surface-card rounded-[20px] border border-white/[0.08] p-4 text-zinc-100">
+    <section className="hardware-module rounded-[20px] p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Focus size={17} strokeWidth={1.75} className="text-lime" />
@@ -398,7 +398,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
                 <p className="text-[9px] text-zinc-500">{session.duration_minutes}m · Squad session</p>
               </div>
               <button type="button" onClick={() => void join(session.id)} disabled={busy}
-                className="rounded-lg border border-white/[0.10] bg-[#141418] px-3 py-2 text-[9px] font-bold text-zinc-200 disabled:opacity-50">
+                className="btn-verified rounded-lg px-3 py-2 text-[9px] font-semibold disabled:opacity-50">
                 Join Session
               </button>
             </div>

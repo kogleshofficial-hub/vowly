@@ -129,15 +129,18 @@ function CountdownCard({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     const update = () => setNow(Date.now());
     update();
-    const frame = window.requestAnimationFrame(() => setMounted(true));
     const timer = window.setInterval(update, 1000);
     return () => {
-      window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
     };
-  }, []);
+  }, [mounted]);
 
   const target = useMemo(() => {
     if (now === null) return null;
@@ -207,7 +210,7 @@ function CountdownCard({
           <p className="mt-1 text-[11px] leading-4 text-zinc-500">
             {completed
               ? "Verified Today"
-              : now !== null && remaining === 0
+              : mounted && now !== null && remaining === 0
                 ? "The selected deadline has passed."
                 : "Due Tonight"}
           </p>
@@ -470,6 +473,11 @@ export function AppShell({
   const [inboxEvents, setInboxEvents] = useState<InboxEntry[]>([]);
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxError, setInboxError] = useState("");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -606,6 +614,7 @@ export function AppShell({
   }, [notificationsOpen, squad?.id, userId]);
 
   useEffect(() => {
+    if (!mounted) return;
     let active = true;
     async function syncBrowserTimezone() {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -625,7 +634,7 @@ export function AppShell({
     }
     void syncBrowserTimezone();
     return () => { active = false; };
-  }, [router]);
+  }, [mounted, router]);
 
   const activeLabel = navItems.find((item) => isActive(pathname, item.href))?.label ?? "Home Feed";
 
@@ -639,7 +648,7 @@ export function AppShell({
             <Flame size={11} className="mr-1 inline" />{liveUser.currentStreak}d
           </span>
           <span className="rounded-full border border-white/[0.08] px-2.5 py-1.5 font-mono text-[10px] text-lime">
-            {liveUser.xp.toLocaleString()} XP
+            {liveUser.xp.toLocaleString("en-US")} XP
           </span>
           <button
             type="button"
@@ -734,7 +743,7 @@ export function AppShell({
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#111315]/[0.08] pt-3">
-            <div className="min-w-0"><p className="text-[10px] font-semibold text-[#4E545F]">{liveUser.currentStreak} day streak</p><p className="mt-0.5 truncate font-mono text-[9px] tabular-nums text-[#7E8591]">{liveUser.xp.toLocaleString()} XP · {liveUser.graceShields ?? 0} shields</p></div>
+            <div className="min-w-0"><p className="text-[10px] font-semibold text-[#4E545F]">{liveUser.currentStreak} day streak</p><p className="mt-0.5 truncate font-mono text-[9px] tabular-nums text-[#7E8591]">{liveUser.xp.toLocaleString("en-US")} XP · {liveUser.graceShields ?? 0} shields</p></div>
             <span className={profile.isPublic ? "shrink-0 rounded-md bg-lime/10 px-2 py-1 text-[9px] font-bold text-lime" : "shrink-0 rounded-md bg-[#F2F0EB] px-2 py-1 text-[9px] font-bold text-[#4E545F]"}>
               {profile.isPublic ? "PUBLIC" : "PRIVATE"}
             </span>
@@ -754,7 +763,7 @@ export function AppShell({
                 <Flame size={12} className="mr-1 inline" />{liveUser.currentStreak} day streak
               </span>
               <span className="rounded-full border border-white/[0.08] px-3 py-1.5 font-mono text-[11px] text-lime">
-                {liveUser.xp.toLocaleString()} XP
+                {liveUser.xp.toLocaleString("en-US")} XP
               </span>
               <button
                 type="button"
@@ -894,7 +903,7 @@ export function AppShell({
                             {event.kind === "nudge" ? "CHECK-IN NUDGE" : "SUPPORT NOTE"}
                           </span>
                           <time className="shrink-0 text-[9px] text-[#626A75]" dateTime={event.createdAt}>
-                            {new Date(event.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            {mounted ? new Date(event.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "recently"}
                           </time>
                         </div>
                         <p className="mt-3 text-xs leading-5 text-[#303640]">

@@ -345,7 +345,7 @@ export default async function DashboardPage({
 
 
   return (
-    <main className="relative space-y-5 pb-28">
+    <main className="vowly-dashboard relative space-y-5 pb-28">
       <header className="flex items-center justify-between pb-1">
         <div>
           <p className="text-[10px] font-black tracking-[.2em] text-lime">VOWLY · HOME FEED</p>

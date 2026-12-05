@@ -1,6 +1,24 @@
 -- VOWLY Honest & Flexible Commitments
 -- Idempotent migration source. The existing buddy, focus, proof, and squad systems are preserved.
 
+-- Separate private absence notices from actual buddy-to-member messages.
+alter table public.buddy_pings
+  add column if not exists kind text not null default 'ping',
+  add column if not exists handled_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.buddy_pings'::regclass
+      and conname = 'buddy_pings_kind_check'
+  ) then
+    alter table public.buddy_pings
+      add constraint buddy_pings_kind_check
+      check (kind in ('ping', 'absence_notice'));
+  end if;
+end $$;
+
 ALTER TABLE public.squad_members
   ADD COLUMN IF NOT EXISTS scheduled_days text[] NOT NULL DEFAULT ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[],
   ADD COLUMN IF NOT EXISTS is_paused boolean NOT NULL DEFAULT false,
@@ -314,14 +332,16 @@ BEGIN
         sender_id,
         recipient_id,
         prompt_text,
-        missed_date
+        missed_date,
+        kind
       )
       VALUES (
         p_squad_id,
         uid,
         buddy,
-        'A quiet check-in was logged. You good?',
-        d
+        'Your buddy logged a missed commitment.',
+        d,
+        'absence_notice'
       )
       ON CONFLICT (squad_id, sender_id, recipient_id, missed_date)
         WHERE missed_date IS NOT NULL
@@ -534,3 +554,200 @@ REVOKE ALL ON FUNCTION public.update_flexible_commitment(uuid,text,text[]) FROM 
 GRANT EXECUTE ON FUNCTION public.update_flexible_commitment(uuid,text,text[]) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_squad_commitment_status(uuid,date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_squad_commitment_status(uuid,date) TO authenticated;
+
+create or replace function private.send_buddy_ping_from_absence_notice(p_notice_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_notice public.buddy_pings%rowtype;
+  v_timezone text := 'UTC';
+  v_notifications_enabled boolean := true;
+  v_quiet_start time without time zone := '22:00';
+  v_quiet_end time without time zone := '07:00';
+  v_local_time time without time zone;
+  v_log_status text;
+  v_absence_preset text;
+  v_ping_id uuid;
+begin
+  if v_user is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  select ping.* into v_notice
+  from public.buddy_pings ping
+  where ping.id = p_notice_id
+    and ping.kind = 'absence_notice'
+    and ping.recipient_id = v_user
+    and ping.handled_at is null
+  for update;
+
+  if not found then
+    raise exception 'This private update is no longer available' using errcode = 'P0002';
+  end if;
+
+  if not exists (
+    select 1 from public.squad_members sm
+    where sm.squad_id = v_notice.squad_id and sm.user_id = v_user and sm.status = 'active'
+  ) or not exists (
+    select 1 from public.squad_members sm
+    where sm.squad_id = v_notice.squad_id and sm.user_id = v_notice.sender_id and sm.status = 'active'
+  ) then
+    raise exception 'Both people must still be active squad members' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.squad_buddies pairing
+    where pairing.squad_id = v_notice.squad_id
+      and pairing.week_start_date between date_trunc('week', now())::date - 1
+                                      and date_trunc('week', now())::date + 1
+      and (
+        (pairing.user_id = v_user and pairing.buddy_id = v_notice.sender_id)
+        or (pairing.user_id = v_notice.sender_id and pairing.buddy_id = v_user)
+      )
+  ) then
+    raise exception 'A current weekly buddy pairing is required' using errcode = '42501';
+  end if;
+
+  select coalesce(nullif(pp.timezone, ''), 'UTC'),
+         coalesce(pp.buddy_notifications_enabled, true),
+         coalesce(pp.buddy_quiet_hours_start, '22:00'::time),
+         coalesce(pp.buddy_quiet_hours_end, '07:00'::time)
+    into v_timezone, v_notifications_enabled, v_quiet_start, v_quiet_end
+  from public.profile_preferences pp
+  where pp.user_id = v_notice.sender_id;
+
+  if not exists (select 1 from pg_catalog.pg_timezone_names where name = v_timezone) then
+    v_timezone := 'UTC';
+  end if;
+  if not v_notifications_enabled then
+    raise exception 'This member has turned off buddy check-ins' using errcode = '42501';
+  end if;
+
+  v_local_time := (now() at time zone v_timezone)::time;
+  if v_quiet_start <> v_quiet_end and (
+    case
+      when v_quiet_start < v_quiet_end
+        then v_local_time >= v_quiet_start and v_local_time < v_quiet_end
+      else v_local_time >= v_quiet_start or v_local_time < v_quiet_end
+    end
+  ) then
+    raise exception 'Buddy quiet hours are active for this member' using errcode = 'P0001';
+  end if;
+
+  select log_row.log_status, log_row.absence_preset
+    into v_log_status, v_absence_preset
+  from public.daily_commitment_logs log_row
+  where log_row.squad_id = v_notice.squad_id
+    and log_row.user_id = v_notice.sender_id
+    and log_row.log_date = v_notice.missed_date;
+
+  if v_log_status <> 'absence_checkin'
+     or v_absence_preset <> 'Missed today, back tomorrow'
+     or exists (
+       select 1 from public.daily_proofs dp
+       where dp.squad_id = v_notice.squad_id
+         and dp.user_id = v_notice.sender_id
+         and dp.proof_date = v_notice.missed_date
+     ) then
+    raise exception 'The commitment status has changed' using errcode = 'P0001';
+  end if;
+
+  insert into public.buddy_pings (
+    squad_id, sender_id, recipient_id, prompt_text, missed_date, kind
+  ) values (
+    v_notice.squad_id, v_user, v_notice.sender_id, 'You good?', v_notice.missed_date, 'ping'
+  )
+  on conflict (squad_id, sender_id, recipient_id, missed_date)
+    where missed_date is not null
+  do nothing
+  returning id into v_ping_id;
+
+  if v_ping_id is null then
+    raise exception 'A private check-in was already sent for that day' using errcode = '23505';
+  end if;
+
+  update public.buddy_pings
+  set handled_at = now()
+  where id = v_notice.id and recipient_id = v_user and handled_at is null;
+
+  return v_ping_id;
+end;
+$function$;
+
+revoke all on function private.send_buddy_ping_from_absence_notice(uuid) from public, anon;
+grant execute on function private.send_buddy_ping_from_absence_notice(uuid) to authenticated;
+
+create or replace function public.send_buddy_ping_from_absence_notice(p_notice_id uuid)
+returns uuid
+language sql
+security invoker
+set search_path = pg_catalog, public
+as $function$
+  select private.send_buddy_ping_from_absence_notice(p_notice_id);
+$function$;
+
+revoke all on function public.send_buddy_ping_from_absence_notice(uuid) from public, anon;
+grant execute on function public.send_buddy_ping_from_absence_notice(uuid) to authenticated;
+
+create or replace function private.reply_weekly_buddy_ping(
+  p_ping_id uuid,
+  p_reply_text text
+) returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  v_user uuid := (select auth.uid());
+  v_updated integer;
+begin
+  if v_user is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if p_reply_text not in (
+    'All good. Just busy.',
+    'Missed today. Back tomorrow.',
+    'Taking a rest day.',
+    'Need to adjust my schedule.',
+    'I''d rather not talk about it right now.'
+  ) then
+    raise exception 'Choose one of the available replies' using errcode = '22023';
+  end if;
+
+  update public.buddy_pings
+  set reply_text = p_reply_text
+  where id = p_ping_id
+    and recipient_id = v_user
+    and kind = 'ping'
+    and reply_text is null;
+
+  get diagnostics v_updated = row_count;
+  if v_updated = 0 then
+    raise exception 'This private check-in is no longer available' using errcode = 'P0002';
+  end if;
+  return true;
+end;
+$function$;
+
+revoke all on function private.reply_weekly_buddy_ping(uuid, text) from public, anon;
+grant execute on function private.reply_weekly_buddy_ping(uuid, text) to authenticated;
+
+create or replace function public.reply_weekly_buddy_ping(
+  p_ping_id uuid,
+  p_reply_text text
+) returns boolean
+language sql
+security invoker
+set search_path = pg_catalog, public
+as $function$
+  select private.reply_weekly_buddy_ping(p_ping_id, p_reply_text);
+$function$;
+
+revoke all on function public.reply_weekly_buddy_ping(uuid, text) from public, anon;
+grant execute on function public.reply_weekly_buddy_ping(uuid, text) to authenticated;
+
+NOTIFY pgrst, 'reload schema';

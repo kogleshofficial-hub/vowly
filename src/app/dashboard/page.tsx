@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Flame, LockKeyhole, ShieldCheck, Users } from "lucide-react";
+import { Bell, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
 import { createSquadAction, joinSquadAction } from "@/app/actions";
@@ -8,13 +8,12 @@ import { SignOutButton } from "@/components/sign-out";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
 import { ProofCard, type ProofComment, type ProofFeedItem } from "@/components/feed/ProofCard";
-import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
 import { WeeklyRecapDrawer, type WeeklyRecapStatus } from "@/components/squad/WeeklyRecapDrawer";
-import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
+import { DEMO_SESSION_COOKIE } from "@/lib/demoSession";
 
 type PeerProfile = {
   user_id: string;
@@ -73,103 +72,25 @@ function addDaysToDateKey(dateKey: string, days: number): string {
 }
 
 function InstantDemoDashboard() {
-  const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const stories: SquadStory[] = [
-    { userId: "demo-maya", username: "maya", displayName: "Maya Chen", avatarUrl: null, habitTitle: "5:00 AM Cold Shower & Deep Work", verifiedToday: true },
-    { userId: "demo-ethan", username: "ethan", displayName: "Ethan Park", avatarUrl: null, habitTitle: "Read 20 pages", verifiedToday: true },
-    { userId: DEMO_USER_ID, username: "koglesh", displayName: "Koglesh R. Murugan", avatarUrl: null, habitTitle: "Solve 10 Add Maths Questions", verifiedToday: false },
-    { userId: "demo-noah", username: "noah", displayName: "Noah James", avatarUrl: null, habitTitle: "5km Morning Run", verifiedToday: true },
-  ];
-
-  const demoProof = (id: string, username: string, displayName: string, habit: string, visual: "morning" | "study" | "run", caption: string, streak: number): ProofFeedItem => ({
-    id,
-    squad_id: "demo-squad",
-    user_id: id,
-    username,
-    display_name: displayName,
-    avatar_url: null,
-    rank_tier: streak >= 10 ? "Ironclad" : "Initiate",
-    current_streak: streak,
-    habit_title: habit,
-    xp_earned: 50,
-    proof_date: today,
-    created_at: now.toISOString(),
-    captured_at: null,
-    capture_quality_passed: false,
-    is_public: false,
-    caption,
-    respect_count: 0,
-    fire_count: 0,
-    lightning_count: 0,
-    reacted_respect: false,
-    reacted_fire: false,
-    reacted_lightning: false,
-    comment_count: 0,
-    recent_comments: [],
-    vouch_count: 0,
-    peer_witnessed: false,
-    sample: true,
-    sampleVisual: visual,
-  });
-
-  const examples = [
-    demoProof("demo-proof-maya", "maya", "Maya Chen", "5:00 AM Cold Shower & Deep Work", "morning", "Day 14 · Started before the noise.", 14),
-    demoProof("demo-proof-ethan", "ethan", "Ethan Park", "Read 20 Pages Before Bed", "study", "Twenty pages. No excuses.", 9),
-    demoProof("demo-proof-noah", "noah", "Noah James", "5km Morning Run", "run", "One steady kilometre at a time.", 6),
-  ];
-
   return (
     <main className="space-y-5 pb-10">
-      <section className="surface-card overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_90%_0%,rgba(163,230,53,.12),transparent_40%),#111114] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-black tracking-[.2em] text-lime">INSTANT DEMO · LOCAL PREVIEW</p>
-            <h1 className="mt-2 text-2xl font-black">Welcome to VOWLY.</h1>
-            <p className="mt-2 text-xs leading-5 text-zinc-400">Explore a sample squad and feed. Demo changes stay in this browser and are not synced to an account.</p>
-          </div>
-          <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-3 py-1.5 text-[9px] font-black tracking-wider text-amber">DEMO DATA</span>
-        </div>
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
-            <Flame size={15} className="text-amber" />
-            <p className="mt-2 text-xl font-black">14</p>
-            <p className="text-[9px] text-zinc-500">Day streak</p>
-          </div>
-          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
-            <ShieldCheck size={15} className="text-lime" />
-            <p className="mt-2 text-xl font-black">2,450</p>
-            <p className="text-[9px] text-zinc-500">XP points</p>
-          </div>
-          <div className="rounded-2xl border border-white/[0.08] bg-black/20 p-3">
-            <Users size={15} className="text-sky-300" />
-            <p className="mt-2 text-xl font-black">3/4</p>
-            <p className="text-[9px] text-zinc-500">Checked in</p>
-          </div>
-        </div>
+      <section className="surface-card overflow-hidden rounded-[26px] border border-zinc-200/80 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:p-8">
+        <p className="text-[10px] font-bold tracking-[0.18em] text-emerald-700">YOUR VOWLY SPACE</p>
+        <h1 className="mt-3 font-display text-3xl font-semibold tracking-[-0.045em] text-zinc-950">Make your next promise visible.</h1>
+        <p className="mt-3 max-w-lg text-sm leading-6 text-zinc-600">Choose one commitment, build a rhythm, and invite the people you trust to keep you accountable.</p>
+        <Link href="/auth" className="btn-verified mt-6 inline-flex min-h-12 items-center justify-center rounded-xl px-5 text-xs font-bold">Create your account</Link>
       </section>
-
-      <SquadStories stories={stories} inviteCode="DEMO05" currentUserId={DEMO_USER_ID} />
-
-      <section>
-        <div className="mb-3 flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-black tracking-[.2em] text-lime">SAMPLE ACTIVITY</p>
-            <h2 className="mt-1 text-lg font-black">The 5AM Club</h2>
-          </div>
-          <span className="text-[9px] font-bold text-zinc-500">READ-ONLY PREVIEW</span>
-        </div>
-        <div className="space-y-5">
-          {examples.map((proof) => <ProofCard key={proof.id} proof={proof} currentUserId={DEMO_USER_ID} />)}
-        </div>
+      <section className="surface-card rounded-[24px] border border-zinc-200/80 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-[9px] font-bold tracking-[0.16em] text-zinc-500">01 · FOCUS TOGETHER</p><h2 className="mt-2 text-base font-semibold text-zinc-950">Start Together</h2></div><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700"><LockKeyhole size={18} strokeWidth={1.75} /></span></div>
+        <p className="mt-3 text-xs leading-5 text-zinc-600">Shared focus rooms become available when your private squad is ready.</p>
       </section>
-
-      <section className="rounded-2xl border border-white/[0.08] bg-[#111114] p-5 text-center">
-        <p className="text-sm font-bold">Ready to save your real progress?</p>
-        <p className="mt-2 text-xs leading-5 text-zinc-500">Sign in or create an account to sync your profile, squad and check-ins.</p>
-        <Link href="/auth" className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-lime px-5 py-3 text-xs font-black text-black">
-          <ShieldCheck size={15} /> Sign in to VOWLY
-        </Link>
+      <section className="surface-card rounded-[24px] border border-zinc-200/80 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-[9px] font-bold tracking-[0.16em] text-zinc-500">02 · DAILY PRACTICE</p><h2 className="mt-2 text-base font-semibold text-zinc-950">Daily Check-In + Weekly Buddy</h2></div><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ShieldCheck size={18} strokeWidth={1.75} /></span></div>
+        <p className="mt-3 text-xs leading-5 text-zinc-600">Your own camera proofs and private buddy check-ins will appear here after you create a squad.</p>
+      </section>
+      <section className="surface-card rounded-[24px] border border-zinc-200/80 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className="flex items-center justify-between gap-3"><div><p className="text-[9px] font-bold tracking-[0.16em] text-zinc-500">03 · PRIVATE ACTIVITY</p><h2 className="mt-2 text-base font-semibold text-zinc-950">Squad Activity &amp; Proof Stream</h2></div><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700"><Users size={18} strokeWidth={1.75} /></span></div>
+        <div className="mt-4 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-6 text-center"><p className="text-xs font-semibold text-zinc-800">Your squad activity will appear here.</p><p className="mt-1 text-[10px] leading-5 text-zinc-500">Only real members and submitted proofs appear in this space.</p></div>
       </section>
     </main>
   );

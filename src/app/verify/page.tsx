@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame, SmartVerifyError } from "@/lib/smartVerify";
 import { ProofShareControls } from "@/components/proof-share-controls";
 import { StoryFlexModal } from "@/components/share/StoryFlexModal";
+import { CameraViewfinder } from "@/components/checkin/CameraViewfinder";
 import { ArrowLeft, Camera, CheckCircle2, Compass, FileText, LockKeyhole, RefreshCw, SwitchCamera, X } from "lucide-react";
 
 function localDateKey(value: Date): string {
@@ -91,21 +92,12 @@ export default function VerifyPage() {
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteMessage, setNoteMessage] = useState("");
   const [currentStreak, setCurrentStreak] = useState(0);
-  const [localClock, setLocalClock] = useState("");
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const updateClock = () => setLocalClock(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-    const frame = window.requestAnimationFrame(() => {
-      setMounted(true);
-      updateClock();
-    });
-    const timer = window.setInterval(updateClock, 60000);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(timer);
-    };
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -441,28 +433,13 @@ export default function VerifyPage() {
             <p className="mt-3 text-[10px] leading-5 text-zinc-500">{result.verdict}</p>
           </div>
         ) : (
-          <>
-            <video ref={video} autoPlay playsInline muted className="h-full w-full object-cover" />
-            <div className="pointer-events-none absolute left-5 top-5 z-20 rounded-xl border border-white/20 bg-black/45 px-3 py-2 text-white backdrop-blur-md">
-              <p className="max-w-[230px] truncate text-[10px] font-bold">{selectedHabit?.title || "YOUR DAILY VOW"}</p>
+          <CameraViewfinder videoRef={video} onCapture={() => void capture()} disabled={alreadyCheckedIn || loadingSettings || habitOptions.length === 0} busy={busy} error={error} className="absolute inset-0 h-full w-full rounded-[26px]">
+            <div className="pointer-events-none absolute left-5 top-16 z-20 max-w-[70%] rounded-xl border border-white/20 bg-black/45 px-3 py-2 text-white backdrop-blur-md">
+              <p className="truncate text-[10px] font-bold">{selectedHabit?.title || "YOUR DAILY VOW"}</p>
               <p className="mt-1 font-mono text-[9px] tracking-[.12em] text-white/75">DAY {String(currentStreak + 1).padStart(2, "0")} · VOWLY SQUAD</p>
             </div>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-4 z-10"><span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-2 border-t-2 border-lime/80" /><span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-2 border-t-2 border-lime/80" /><span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-2 border-l-2 border-lime/80" /><span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-2 border-r-2 border-lime/80" /></div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent px-4 pb-4 pt-12 text-[9px] font-bold tracking-[.15em] text-white/65">
-              <span>{mounted ? localClock : "--:--"}</span>
-              <span>LIVE CAMERA · 4:5</span>
-            </div>
-            {scanning && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/65">
-                <div className="scan-line absolute left-0 right-0 top-0 h-1 bg-lime shadow-[0_0_20px_#a3e635]" />
-                <div className="text-center">
-                  <RefreshCw className="mx-auto animate-spin text-lime" size={30} />
-                  <p className="mt-4 text-xs font-bold tracking-widest">PIXEL ANALYSIS & HASH CHECK</p>
-                  <p className="mt-1 text-[10px] text-white/55">Creating your proof card</p>
-                </div>
-              </div>
-            )}
-          </>
+            {scanning && <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55"><div className="scan-line absolute left-0 right-0 top-0 h-1 bg-[#BEF264] shadow-[0_0_20px_#BEF264]" /><div className="text-center"><RefreshCw className="mx-auto animate-spin text-[#BEF264]" size={25} /><p className="mt-3 text-[10px] font-bold text-white">CHECKING LIVE PROOF</p></div></div>}
+          </CameraViewfinder>
         )}
         </div>
       )}
@@ -520,11 +497,9 @@ export default function VerifyPage() {
           </div>
         </div>
       ) : mode === "camera" ? (
-        <div className="mt-4 flex gap-3">
-          <button type="button" onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-300" aria-label="Switch camera"><SwitchCamera size={20} /></button>
-          <button type="button" disabled={busy || alreadyCheckedIn || loadingSettings || habitOptions.length === 0} onClick={() => void capture()} className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-sm disabled:opacity-50">
-            <Camera size={18} />{alreadyCheckedIn ? "Today's Vow Already Sealed" : busy ? "Verifying vow..." : "Seal Today's Vow"}
-          </button>
+        <div className="mt-4 flex items-center gap-3">
+          <button type="button" onClick={() => setFacing((value) => value === "user" ? "environment" : "user")} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:bg-white/[0.08]" aria-label="Switch camera"><SwitchCamera size={19} strokeWidth={1.75} /></button>
+          <span className="text-[10px] leading-5 text-zinc-500">Switch camera orientation</span>
         </div>
       ) : null}
 

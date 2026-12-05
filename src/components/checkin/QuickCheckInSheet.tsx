@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, ChevronDown, FileText, LoaderCircle, X } from "lucide-react";
+import { CameraViewfinder } from "@/components/checkin/CameraViewfinder";
 import { createClient } from "@/lib/supabase/client";
 import { inspectLiveCameraFrame } from "@/lib/smartVerify";
 import { AbsenceCheckInModal } from "@/components/commitment/AbsenceCheckInModal";
@@ -202,15 +203,7 @@ export function QuickCheckInSheet({
             </div>
             <p className="mt-1 text-[11px] text-[#525866]">{habitTitle}</p>
             <>
-                <div className="viewfinder-frame hardware-module relative mt-4 aspect-[4/3] rounded-2xl">
-                  <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
-                  <div className="viewfinder-brackets" />
-                  {busy && <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#111315]/55 text-white backdrop-blur-sm"><LoaderCircle size={25} className="animate-spin" /><span className="mt-2 text-[10px] font-semibold">Verifying your live frame</span></div>}
-                  {!busy && error && <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[#111315]/75 px-3 py-2 text-[10px] text-white">{error}</div>}
-                </div>
-                <button type="button" disabled={busy} onClick={() => void capture()} className="btn-verified mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs disabled:opacity-50">
-                  <Camera size={16} /> {busy ? "Checking your proof..." : "Snap & Check In"}
-                </button>
+                <CameraViewfinder videoRef={videoRef} onCapture={() => void capture()} disabled={alreadyCheckedIn || isPaused} busy={busy} error={error} className="mt-4 aspect-[4/3] rounded-2xl" />
                 <button type="button" onClick={() => setNoteOpen((value) => !value)} className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#111315]/[0.08] bg-white px-3 py-3 text-left text-[10px] font-semibold text-[#525866]">
                   <span>+ Add a quick note or share setting</span><ChevronDown size={14} className={noteOpen ? "rotate-180 transition" : "transition"} />
                 </button>

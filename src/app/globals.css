@@ -254,3 +254,92 @@ option { background: #0C0C0F; color: #F4F4F5; }
     transition-duration: .01ms !important;
   }
 }
+
+/* Dashboard compatibility layer: map legacy utility colors to the existing VOWLY tokens. */
+.vowly-dashboard {
+  color-scheme: dark;
+  color: #F4F4F5;
+  background: var(--vowly-canvas, #050507);
+  font-variant-numeric: tabular-nums;
+}
+.vowly-dashboard .surface-card,
+.vowly-dashboard .panel {
+  color: #F4F4F5;
+  background: var(--vowly-panel, #141418) !important;
+  border-color: rgba(255,255,255,0.08) !important;
+}
+.vowly-dashboard [class~="bg-white"],
+.vowly-dashboard [class*="bg-[#FAF9F6]"],
+.vowly-dashboard [class*="bg-[#F7F6F2]"],
+.vowly-dashboard [class*="bg-[#F3F2EE]"],
+.vowly-dashboard [class*="bg-[#F2F0EB]"],
+.vowly-dashboard [class*="bg-[#EAE7E0]"] {
+  background-color: var(--vowly-well, #0C0C0F) !important;
+}
+.vowly-dashboard [class*="bg-[#FDF3EF]"] {
+  background-color: rgba(190,242,100,0.08) !important;
+}
+.vowly-dashboard [class*="bg-[#111114]"],
+.vowly-dashboard [class*="bg-[#141418]"] {
+  background-color: var(--vowly-panel, #141418) !important;
+}
+.vowly-dashboard [class*="bg-[#0C0C0F]"],
+.vowly-dashboard [class*="bg-black/"] {
+  background-color: var(--vowly-well, #0C0C0F) !important;
+}
+.vowly-dashboard [class*="bg-[#D95D39]"] {
+  background-color: var(--vowly-lime, #BEF264) !important;
+}
+.vowly-dashboard [class*="text-[#111315]"],
+.vowly-dashboard [class*="text-[#303640]"],
+.vowly-dashboard [class*="text-[#33383F]"] {
+  color: #F4F4F5 !important;
+}
+.vowly-dashboard [class*="text-[#525866]"],
+.vowly-dashboard [class*="text-[#626A75]"],
+.vowly-dashboard [class*="text-[#7E8591]"],
+.vowly-dashboard [class*="text-[#868C98]"] {
+  color: #A1A1AA !important;
+}
+.vowly-dashboard [class*="text-[#A84123]"],
+.vowly-dashboard [class*="text-[#D95D39]"],
+.vowly-dashboard [class*="text-[#15803D]"],
+.vowly-dashboard [class*="text-[#166534]"],
+.vowly-dashboard .text-lime {
+  color: var(--vowly-lime, #BEF264) !important;
+}
+.vowly-dashboard [class*="border-[#111315]"],
+.vowly-dashboard [class*="border-white/"] {
+  border-color: rgba(255,255,255,0.08) !important;
+}
+.vowly-dashboard [class*="border-[#D95D39]"],
+.vowly-dashboard [class*="border-[#A84123]"] {
+  border-color: rgba(190,242,100,0.24) !important;
+}
+.vowly-dashboard input,
+.vowly-dashboard select,
+.vowly-dashboard textarea {
+  color: #F4F4F5;
+  background-color: var(--vowly-well, #0C0C0F);
+  border-color: rgba(255,255,255,0.12);
+}
+.vowly-dashboard input::placeholder {
+  color: #71717A;
+}
+.vowly-dashboard option {
+  color: #F4F4F5;
+  background: var(--vowly-well, #0C0C0F);
+}
+.vowly-dashboard .tactile-button,
+.vowly-dashboard .btn-primary {
+  color: #050507 !important;
+  background: var(--vowly-lime, #BEF264) !important;
+  border-color: rgba(190,242,100,0.30) !important;
+  border-bottom: 3px solid #637D2C !important;
+}
+.vowly-dashboard .tactile-button:active,
+.vowly-dashboard .btn-primary:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px !important;
+}
+

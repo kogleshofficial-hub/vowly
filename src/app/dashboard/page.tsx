@@ -351,14 +351,12 @@ export default async function DashboardPage({
       .format(new Date(date + "T12:00:00.000Z"));
     return { date, label };
   });
-  const weeklyRecapMembers = members.map((member) => {
-    const peer = peerMap.get(member.user_id);
-    return {
-      userId: member.user_id,
-      name: peer?.display_name || peer?.username || "Squad member",
-    };
-  });
-  const comebackCount = (weeklyProofRows ?? []).filter((proof) => proof.is_comeback).length;
+  const weeklyRecapMembers = members
+    .filter((member) => member.user_id === user.id)
+    .map(() => ({ userId: user.id, name: "You" }));
+  const comebackCount = (weeklyProofRows ?? []).filter(
+    (proof) => proof.user_id === user.id && proof.is_comeback,
+  ).length;
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);

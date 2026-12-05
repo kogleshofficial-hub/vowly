@@ -320,9 +320,22 @@ export default async function DashboardPage({
 
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembershipRow = members.find((member) => member.user_id === user.id);
-  const myMembership = myMembershipRow && mySquadCommitmentSettings
-    ? { ...myMembershipRow, ...mySquadCommitmentSettings }
-    : myMembershipRow;
+  const myMembership: (SquadMemberRow & MySquadCommitmentSettings) | undefined = myMembershipRow
+    ? {
+        ...myMembershipRow,
+        ...(mySquadCommitmentSettings ?? {
+          squad_id: myMembershipRow.squad_id,
+          habit_title: myMembershipRow.habit_title,
+          daily_deadline_hour: 23,
+          scheduled_days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+          is_paused: false,
+          pause_resume_date: null,
+          total_vows_completed: myMembershipRow.total_vows_completed,
+          best_streak_ever: myMembershipRow.best_streak_ever,
+          joined_at: myMembershipRow.joined_at,
+        }),
+      }
+    : undefined;
   const { data: ownCommitmentStatuses } = squad
     ? await db.rpc("get_squad_commitment_status", {
         p_squad_id: squad.id,

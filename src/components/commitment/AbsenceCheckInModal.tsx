@@ -64,7 +64,7 @@ export function AbsenceCheckInModal({
         className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#0C0C0F] px-3 py-2.5 text-[11px] font-semibold text-zinc-400 transition hover:border-sky-300/20 hover:text-sky-200 disabled:cursor-not-allowed disabled:opacity-45"
       >
         <CalendarOff size={14} strokeWidth={1.75} />
-        Can't complete today? Log a 1-tap absence
+        Can&apos;t complete today? Log a 1-tap absence
       </button>
 
       {open && (

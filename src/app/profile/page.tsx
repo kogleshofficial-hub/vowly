@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_PREFERENCES } from "@/data/seedData";
 import type { VowlyPreferences } from "@/types/vowly";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { HonestHistoryPanel, type HonestHistoryDay } from "@/components/analytics/HonestHistoryPanel";
 
 type ProofRow = {
   id: string;
@@ -61,12 +62,18 @@ export default async function ProfilePage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const [profileResult, preferencesResult, countResult, proofResult, milestoneResult] = await Promise.all([
+  const [profileResult, preferencesResult, countResult, proofResult, milestoneResult, membershipResult] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     db.from("daily_proofs").select("id,image_url,proof_date,xp_earned").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
     db.from("user_milestones").select("milestone_key,unlocked_at").eq("user_id", user.id).order("unlocked_at", { ascending: true }),
+    db.from("squad_members")
+      .select("id,squad_id,scheduled_days,scheduled_days_effective_on,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
+      .eq("user_id", user.id)
+      .order("joined_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   if (!profileResult.data) redirect("/auth");
@@ -76,15 +83,66 @@ export default async function ProfilePage() {
     ...(preferencesResult.data ?? {}),
   } as VowlyPreferences;
   const proofs = (proofResult.data ?? []) as ProofRow[];
-  const datesWithProof = new Map(proofs.map((proof) => [proof.proof_date, proof]));
   const timeZone = preferences.timezone || "UTC";
   const todayKey = dateKey(new Date(), timeZone);
   const firstDayKey = addDaysToDateKey(todayKey, -89);
-  const days = Array.from({ length: 90 }, (_, index) => {
+  const membership = membershipResult.data;
+  let commitmentLogs: { log_date: string; log_status: string }[] = [];
+  let scheduleHistory: { effective_from: string; scheduled_days: string[] }[] = [];
+  if (membership) {
+    const [logResult, scheduleResult] = await Promise.all([
+      db.from("daily_commitment_logs")
+        .select("log_date,log_status")
+        .eq("user_id", user.id)
+        .eq("squad_id", membership.squad_id)
+        .gte("log_date", firstDayKey)
+        .lte("log_date", todayKey),
+      db.from("squad_member_schedule_history")
+        .select("effective_from,scheduled_days")
+        .eq("squad_member_id", membership.id)
+        .order("effective_from", { ascending: true }),
+    ]);
+    commitmentLogs = (logResult.data ?? []) as { log_date: string; log_status: string }[];
+    scheduleHistory = (scheduleResult.data ?? []) as { effective_from: string; scheduled_days: string[] }[];
+  }
+  const proofDates = new Set(proofs.map((proof) => proof.proof_date));
+  const logsByDate = new Map(commitmentLogs.map((log) => [log.log_date, log.log_status]));
+  const defaultDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const joinedDate = membership ? dateKey(new Date(membership.joined_at), timeZone) : null;
+  const pauseStartDate = membership?.paused_at ? dateKey(new Date(membership.paused_at), timeZone) : null;
+  const days: HonestHistoryDay[] = Array.from({ length: 90 }, (_, index) => {
     const key = addDaysToDateKey(firstDayKey, index);
-    const proof = datesWithProof.get(key);
-    return { date: key, proof };
+    if (proofDates.has(key) || logsByDate.get(key) === "completed") return { date: key, status: "completed" };
+    if (!membership || (joinedDate && key < joinedDate)) return { date: key, status: "not_started" };
+
+    const logStatus = logsByDate.get(key);
+    if (logStatus === "absence_checkin") return { date: key, status: "absence_checkin" };
+    if (logStatus === "paused") return { date: key, status: "paused" };
+    if (logStatus === "missed") return { date: key, status: "missed" };
+
+    if (
+      membership.is_paused &&
+      pauseStartDate &&
+      key >= pauseStartDate &&
+      (!membership.pause_resume_date || key < membership.pause_resume_date)
+    ) {
+      return { date: key, status: "paused" };
+    }
+
+    let activeDays = key >= membership.scheduled_days_effective_on
+      ? ((membership.scheduled_days as string[] | null) ?? defaultDays)
+      : defaultDays;
+    for (const row of scheduleHistory) {
+      if (row.effective_from <= key) activeDays = row.scheduled_days;
+    }
+    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
+      new Date(key + "T12:00:00.000Z").getUTCDay()
+    ];
+    if (!activeDays.includes(weekday)) return { date: key, status: "scheduled_rest" };
+    return { date: key, status: key < todayKey ? "missed" : "pending" };
   });
+  const totalVowsCompleted = membership?.total_vows_completed ?? countResult.count ?? 0;
+  const bestStreakEver = membership?.best_streak_ever ?? profileResult.data?.longest_streak ?? 0;
   const signedProofs = await Promise.all(
     proofs.slice(0, 18).map(async (proof) => {
       const { data } = await db.storage.from("proof-images").createSignedUrl(proof.image_url, 120);
@@ -127,18 +185,18 @@ export default async function ProfilePage() {
       <section className="grid grid-cols-3 gap-2">
         <div className="surface-card rounded-2xl p-3 sm:p-4">
           <Flame size={16} className="text-amber" />
-          <p className="mt-3 text-xl font-black">{profile.current_streak}</p>
+          <p className="mt-3 font-mono text-xl font-bold tabular-nums">{profile.current_streak}</p>
           <p className="mt-1 text-[9px] leading-4 text-zinc-500">Current streak</p>
         </div>
         <div className="surface-card rounded-2xl p-3 sm:p-4">
           <Trophy size={16} className="text-lime" />
-          <p className="mt-3 text-xl font-black">{profile.longest_streak}</p>
-          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Longest streak</p>
+          <p className="mt-3 font-mono text-xl font-bold tabular-nums">{bestStreakEver}</p>
+          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Best streak ever</p>
         </div>
         <div className="surface-card rounded-2xl p-3 sm:p-4">
           <ShieldCheck size={16} className="text-sky-400" />
-          <p className="mt-3 text-xl font-black">{countResult.count ?? 0}</p>
-          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Vows kept</p>
+          <p className="mt-3 font-mono text-xl font-bold tabular-nums">{totalVowsCompleted}</p>
+          <p className="mt-1 text-[9px] leading-4 text-zinc-500">Total vows kept</p>
         </div>
       </section>
 
@@ -169,32 +227,7 @@ export default async function ProfilePage() {
         </div>
       </section>
 
-      <section className="surface-card rounded-2xl p-4 sm:p-5">
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold">90-day consistency</h2>
-            <p className="mt-1 text-[10px] text-zinc-500">Each square represents one day.</p>
-          </div>
-          <p className="text-[10px] text-zinc-600">{days.filter((day) => day.proof).length} of 90 days</p>
-        </div>
-        <div className="mt-5 grid grid-flow-col grid-cols-[repeat(13,minmax(0,1fr))] grid-rows-7 gap-1.5">
-          {days.map((day) => (
-            <span
-              key={day.date}
-              title={day.date + (day.proof ? " · Check-in recorded · +" + day.proof.xp_earned + " XP" : " · No check-in recorded")}
-              className={"aspect-square min-w-0 rounded-[3px] " + (day.proof ? day.proof.xp_earned > 0 ? "bg-lime" : "bg-lime/45" : "bg-zinc-800")}
-            />
-          ))}
-        </div>
-        <div className="mt-3 flex items-center justify-end gap-1.5 text-[9px] text-zinc-600">
-          Less
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-zinc-800" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime/35" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime/70" />
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-lime" />
-          More
-        </div>
-      </section>
+      <HonestHistoryPanel days={days} />
 
       <section>
         <div className="flex items-end justify-between">

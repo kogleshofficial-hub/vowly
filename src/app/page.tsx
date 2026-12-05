@@ -1,46 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Camera, Check, Compass, Flame, LockKeyhole, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Camera, Compass, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { TactileButton, TactileLink } from "@/components/ui/TactileButton";
+import { TactileLink } from "@/components/ui/TactileButton";
 import { SpotlightCard } from "@/components/ui/SpotlightCard";
-
-const proofs = [
-  {
-    name: "Maya",
-    habit: "Morning run",
-    time: "06:14 AM",
-    metric: "5.0 KM",
-    image: "https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&w=800&q=88",
-    portrait: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=85",
-    reactions: { fire: 3, witnessed: 2, early: 1 },
-  },
-  {
-    name: "Ethan",
-    habit: "Read 20 pages",
-    time: "06:42 AM",
-    metric: "20 PAGES",
-    image: "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=800&q=88",
-    portrait: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85",
-    reactions: { fire: 2, witnessed: 3, early: 1 },
-  },
-  {
-    name: "Noah",
-    habit: "Practice guitar",
-    time: "07:05 AM",
-    metric: "30 MIN",
-    image: "https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=800&q=88",
-    portrait: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=120&q=85",
-    reactions: { fire: 3, witnessed: 1, early: 2 },
-  },
-];
-
-type ReactionKind = "fire" | "witnessed" | "early";
-type ReactionCounts = Record<ReactionKind, number>;
 
 function VowlyMark() {
   return (
@@ -48,53 +13,6 @@ function VowlyMark() {
       <path d="M24 3.5 41 10v12.2c0 10.4-6.8 17.5-17 22.3C13.8 39.7 7 32.6 7 22.2V10L24 3.5Z" stroke="#BEF264" strokeWidth="2.5" strokeLinejoin="round" />
       <path d="m13.5 24.2 7.1 7.1L35 16.8" stroke="#BEF264" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-function Portrait({ src, name }: { src: string; name: string }) {
-  return (
-    <span className="relative block h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-[#0C0C0F]">
-      <Image src={src} alt={name + " portrait"} fill unoptimized sizes="32px" className="object-cover" />
-    </span>
-  );
-}
-
-function Brackets() {
-  return <span className="viewfinder-brackets" aria-hidden="true" />;
-}
-
-function ProofTile({ item, reactions, onReact }: {
-  item: (typeof proofs)[number];
-  reactions: ReactionCounts;
-  onReact: (kind: ReactionKind) => void;
-}) {
-  return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0C0C0F]">
-      <div className="viewfinder-frame aspect-[4/5]">
-        <Image src={item.image} alt={item.habit + " proof preview"} fill unoptimized sizes="(max-width: 1024px) 30vw, 210px" className="object-cover" />
-        <Brackets />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/10" />
-        <div className="absolute inset-x-0 bottom-0 z-10 p-2.5 sm:p-3">
-          <div className="flex items-center gap-1.5">
-            <Portrait src={item.portrait} name={item.name} />
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-extrabold text-white">{item.name}</p>
-              <p className="truncate text-[8px] text-white/65">{item.habit}</p>
-            </div>
-          </div>
-          <p className="mt-3 font-mono text-[8px] font-bold tracking-[0.08em] text-lime">{item.time} · LIVE PROOF</p>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-extrabold tabular-nums text-white">{item.metric}</span>
-            <span className="text-[7px] font-bold tracking-[0.1em] text-white/65">VERIFIED</span>
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1.5 p-2 sm:p-2.5">
-        <button type="button" onClick={() => onReact("fire")} className="rounded-full border border-white/[0.08] bg-[#141418] px-2 py-1.5 text-[9px] font-bold text-zinc-200 transition hover:border-amber-400/30 hover:text-amber-300">🔥 {reactions.fire}</button>
-        <button type="button" onClick={() => onReact("witnessed")} className="rounded-full border border-white/[0.08] bg-[#141418] px-2 py-1.5 text-[9px] font-bold text-zinc-200 transition hover:border-white/20">🫡 {reactions.witnessed}</button>
-        <button type="button" onClick={() => onReact("early")} className="rounded-full border border-white/[0.08] bg-[#141418] px-2 py-1.5 text-[9px] font-bold text-zinc-200 transition hover:border-lime/30 hover:text-lime">⚡ {reactions.early}</button>
-      </div>
-    </article>
   );
 }
 
@@ -110,11 +28,7 @@ function Chapter({ number, title, active = false }: { number: string; title: str
 
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
-  const [checkedIn, setCheckedIn] = useState(false);
-  const [reactions, setReactions] = useState<ReactionCounts[]>(proofs.map((item) => ({ ...item.reactions })));
-  const [toastOpen, setToastOpen] = useState(false);
   const destination = authenticated ? "/dashboard" : "/auth";
-  const checkedCount = checkedIn ? 4 : 3;
 
   useEffect(() => {
     const db = createClient();
@@ -131,27 +45,12 @@ export default function Home() {
     };
   }, []);
 
-  function reactToProof(index: number, kind: ReactionKind) {
-    setReactions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, [kind]: item[kind] + 1 } : item));
-  }
-
-  function completeSimulation() {
-    if (checkedIn) return;
-    setCheckedIn(true);
-    setToastOpen(true);
-  }
-
-  function resetSimulation() {
-    setCheckedIn(false);
-    setToastOpen(false);
-  }
-
   return (
     <main className="min-h-screen overflow-hidden bg-[#050507] text-[#F4F4F5]">
       <div className="border-b border-white/[0.05] bg-[#0C0C0F]/80 px-4 py-2 text-center">
         <p className="telemetry text-[8px] font-bold tracking-[0.13em] text-zinc-400 sm:text-[9px]">
           <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 align-middle" />
-          LIVE PROOF WINDOW · 4-PERSON SQUAD PROTOCOL · ZERO ADS, ZERO PAYWALLS
+          PRIVATE 2 TO 4 PERSON SQUADS · REAL CHECK-INS ONLY · ZERO ADS, ZERO PAYWALLS
         </p>
       </div>
 
@@ -190,102 +89,67 @@ export default function Home() {
             </div>
             <p className="mt-5 font-mono text-[10px] font-bold uppercase tracking-[0.11em] text-lime">Zero ads. Zero paywalls. Just proof.</p>
             <div className="mt-9 flex flex-wrap items-center gap-3 border-t border-white/[0.08] pt-5">
-              <div className="flex -space-x-2">
-                {proofs.map((person) => <Portrait key={person.name} src={person.portrait} name={person.name} />)}
-                <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#050507] bg-lime text-[9px] font-black text-[#09090B]">YOU</span>
-              </div>
-              <p className="text-[10px] leading-5 text-zinc-400">Built for exam grinders, early risers, runners, and people who keep their word.</p>
+              <span className="rounded-full border border-lime/25 bg-lime/[0.07] px-3 py-2 telemetry text-[8px] font-bold text-lime">INVITE ONLY · 2 TO 4 PEOPLE</span>
+              <p className="text-[10px] leading-5 text-zinc-400">Your squad contains only the people you invite and who choose to join.</p>
             </div>
           </div>
 
           <div className="relative mx-auto w-full max-w-[720px] lg:ml-auto">
             <div className="absolute -inset-8 rounded-[42px] bg-[radial-gradient(ellipse_at_50%_38%,rgba(190,242,100,.10),transparent_68%)] blur-2xl" />
-            <section aria-label="Interactive sample squad simulation" className="surface-card relative overflow-hidden rounded-[30px] border-white/[0.09] bg-[#141418] p-3 shadow-[0_28px_90px_-42px_rgba(0,0,0,.95)] sm:rounded-[34px] sm:p-5">
+            <section aria-label="VOWLY squad setup preview" className="surface-card relative overflow-hidden rounded-[30px] border-white/[0.09] bg-[#141418] p-4 shadow-[0_28px_90px_-42px_rgba(0,0,0,.95)] sm:rounded-[34px] sm:p-6">
               <div className="absolute right-0 top-0 h-44 w-44 rounded-full bg-lime/[0.04] blur-3xl" />
-              <div className="relative flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-4">
-                <div>
-                  <div className="flex items-center gap-2 telemetry text-[8px] font-bold text-zinc-500 sm:text-[9px]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    SQUAD PROTOCOL · 04 MEMBERS
-                  </div>
-                  <h2 className="mt-2 font-display text-2xl font-extrabold tracking-[-0.04em] text-white sm:text-[29px]">The 7AM Club</h2>
-                  <p className="mt-1 text-[10px] text-zinc-500">Four people. Four promises. One steady rhythm.</p>
-                </div>
-                <motion.div
-                  animate={checkedIn ? { scale: [1, 1.13, 1], rotate: [0, -4, 0] } : { scale: 1 }}
-                  transition={{ type: "spring", stiffness: 360, damping: 17 }}
-                  className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] px-3.5 py-2.5 text-amber-300"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <Flame size={15} />
-                    <span className="font-mono text-[20px] font-extrabold tabular-nums">{checkedIn ? "07" : "06"}</span>
-                  </div>
-                  <p className="mt-1 font-mono text-[7px] font-bold tracking-[0.15em]">DAY STREAK</p>
-                </motion.div>
+              <div className="relative border-b border-white/[0.07] pb-4">
+                <p className="telemetry text-[8px] font-bold tracking-[0.14em] text-lime sm:text-[9px]">PRODUCT PREVIEW · NO LIVE MEMBER DATA</p>
+                <h2 className="mt-3 font-display text-2xl font-extrabold tracking-[-0.04em] text-white sm:text-[29px]">Start with people you know.</h2>
+                <p className="mt-2 max-w-[440px] text-[11px] leading-5 text-zinc-400">VOWLY does not add strangers, sample accounts, or placeholder activity to your squad. Invite your own people and grow from there.</p>
               </div>
 
-              <div className="relative mt-4 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-bold text-zinc-200">Today&apos;s squad proof</p>
-                  <p className="mt-1 telemetry text-[8px] text-zinc-500">DAILY CHECK-IN STATUS</p>
-                </div>
-                <motion.span key={checkedCount} initial={{ scale: 0.72, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 390, damping: 20 }} className="font-mono text-[13px] font-extrabold tabular-nums text-lime">{checkedCount} / 4</motion.span>
-              </div>
-              <div className="mt-3 grid grid-cols-4 gap-1.5">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <motion.span key={index} initial={false} animate={{ backgroundColor: index < checkedCount ? "#BEF264" : "#303038", scaleY: index < checkedCount && checkedIn ? [1, 1.22, 1] : 1 }} transition={{ type: "spring", stiffness: 380, damping: 20 }} className="h-2 rounded-full" />
-                ))}
-              </div>
-
-              <div className="relative mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-                {proofs.map((item, index) => (
-                  <ProofTile key={item.name} item={item} reactions={reactions[index]} onReact={(kind) => reactToProof(index, kind)} />
-                ))}
-              </div>
-
-              <motion.div layout className={"relative mt-3 overflow-hidden rounded-2xl border border-dashed p-3 transition-colors " + (checkedIn ? "border-emerald-400/35 bg-emerald-400/[0.06]" : "border-lime/30 bg-[#0C0C0F]")}>
+              <div className="relative mt-4 rounded-2xl border border-dashed border-white/[0.14] bg-[#0C0C0F] p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (checkedIn ? "bg-emerald-400/15 text-emerald-300" : "bg-lime/[0.10] text-lime")}>
-                      {checkedIn ? <Check size={17} /> : <Camera size={17} />}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-extrabold text-white">{checkedIn ? "You · VERIFIED" : "You · YOUR TURN"}</p>
-                      <p className="mt-0.5 telemetry text-[8px] text-zinc-500">{checkedIn ? "CHECKED IN · JUST NOW" : "RECESSED VIEWFINDER · READY"}</p>
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-lime/20 bg-lime/[0.08] text-lime"><Users size={20} /></span>
+                    <div>
+                      <p className="text-[11px] font-extrabold text-white">Your private squad</p>
+                      <p className="mt-1 text-[9px] text-zinc-500">Only accepted invitations appear here</p>
                     </div>
                   </div>
-                  {!checkedIn && <TactileButton onClick={completeSimulation} className="min-h-10 rounded-xl px-4 py-2 text-[10px]"><Camera size={13} /> Snap &amp; Check In</TactileButton>}
-                  {checkedIn && <span className="rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-2 telemetry text-[8px] font-bold text-emerald-300">WITNESS VERIFIED</span>}
+                  <span className="rounded-full border border-white/[0.10] px-3 py-1.5 telemetry text-[8px] font-bold text-zinc-400">2 TO 4 PEOPLE</span>
                 </div>
-                {checkedIn && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-emerald-400/15 pt-3">
-                    <p className="text-[10px] font-semibold text-emerald-200">Squad Complete · All 4 witnesses verified.</p>
-                    <div className="flex items-center gap-3">
-                      <button type="button" onClick={resetSimulation} className="text-[9px] font-semibold text-zinc-500 underline-offset-4 hover:text-zinc-200 hover:underline">Reset Demo</button>
-                      <Link href={destination} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-lime">Save Your Real Streak <ArrowRight size={12} /></Link>
+                <div className="mt-5 grid grid-cols-4 gap-2">
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <div key={index} className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-white/[0.12] bg-[#141418]">
+                      <span className="h-2 w-2 rounded-full bg-white/15" />
                     </div>
-                  </div>
-                )}
-              </motion.div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[9px] leading-5 text-zinc-500">No member cards or check-in history is shown until real people join and share their own activity.</p>
+              </div>
 
-              <AnimatePresence>
-                {toastOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ type: "spring", stiffness: 320, damping: 25 }}
-                    className="absolute inset-x-4 top-20 z-20 rounded-2xl border border-lime/25 bg-[#19191F]/95 px-4 py-3 shadow-[0_18px_50px_rgba(0,0,0,.55)] backdrop-blur-xl"
-                  >
-                    <div className="flex items-center gap-2 text-lime"><ShieldCheck size={15} /><p className="text-xs font-extrabold">Squad Complete · All 4 witnesses verified.</p></div>
-                    <p className="mt-1 text-[9px] text-zinc-400">Simulation only. Your real streak starts after sign in.</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-                <p className="telemetry text-[7px] font-bold text-lime sm:text-[8px]">SIMULATION MODE · LIVE SQUAD PREVIEW</p>
-                <p className="max-w-[310px] text-right text-[8px] leading-4 text-zinc-500">RESILIENCE RULE · One person&apos;s bad day never becomes everyone else&apos;s reason to quit.</p>
+              <div className="relative mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-white/[0.08] bg-[#0C0C0F] p-3">
+                  <div className="flex items-center gap-2 text-lime"><Users size={13} /><span className="telemetry text-[8px] font-bold">FRIEND INVITES</span></div>
+                  <p className="mt-2 text-[10px] font-bold text-zinc-200">Invite your circle</p>
+                  <p className="mt-1 text-[9px] leading-4 text-zinc-500">Share a private link or code.</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#0C0C0F] p-3">
+                  <div className="flex items-center gap-2 text-lime"><LockKeyhole size={13} /><span className="telemetry text-[8px] font-bold">PERSONAL COMMITMENTS</span></div>
+                  <p className="mt-2 text-[10px] font-bold text-zinc-200">Set your own rhythm</p>
+                  <p className="mt-1 text-[9px] leading-4 text-zinc-500">Your schedule and rest days stay yours.</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#0C0C0F] p-3">
+                  <div className="flex items-center gap-2 text-lime"><ShieldCheck size={13} /><span className="telemetry text-[8px] font-bold">WEEKLY BUDDY</span></div>
+                  <p className="mt-2 text-[10px] font-bold text-zinc-200">Support, privately</p>
+                  <p className="mt-1 text-[9px] leading-4 text-zinc-500">A one-to-one check-in, never a public alert.</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.08] bg-[#0C0C0F] p-3">
+                  <div className="flex items-center gap-2 text-lime"><Camera size={13} /><span className="telemetry text-[8px] font-bold">START TOGETHER</span></div>
+                  <p className="mt-2 text-[10px] font-bold text-zinc-200">Begin at the same time</p>
+                  <p className="mt-1 text-[9px] leading-4 text-zinc-500">Open a focus room for your squad.</p>
+                </div>
+              </div>
+              <div className="relative mt-4 border-t border-white/[0.07] pt-3">
+                <p className="telemetry text-[8px] font-bold text-lime">FRIEND FIRST · NO RANDOM MATCHING</p>
+                <p className="mt-1 text-[9px] leading-5 text-zinc-500">This is a feature layout preview, not a live squad or a record of real check-ins.</p>
               </div>
             </section>
           </div>
@@ -311,9 +175,9 @@ export default function Home() {
               <div className="relative mt-6 flex h-28 items-center justify-center">
                 <div className="absolute h-24 w-24 rounded-full border border-dashed border-lime/25" />
                 <div className="absolute h-16 w-16 rounded-full border border-lime/30" />
-                {["M","E","N","Y"].map((initial,index) => <span key={initial} className={"absolute flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#141418] text-[10px] font-black " + ["left-[22%] top-2 bg-[#26362A] text-emerald-200","right-[22%] top-2 bg-[#303044] text-sky-200","left-[22%] bottom-2 bg-[#3A3024] text-amber-200","right-[22%] bottom-2 bg-lime text-[#09090B]"][index]}>{initial}</span>)}
-                <span className="z-10 rounded-full border border-lime/25 bg-[#0C0C0F] px-3 py-1.5 telemetry text-[8px] font-bold text-lime">PACT LOCKED</span>
+                <span className="z-10 rounded-full border border-lime/25 bg-[#0C0C0F] px-3 py-1.5 telemetry text-[8px] font-bold text-lime">INVITE ONLY</span>
               </div>
+              <p className="mt-4 text-[9px] leading-5 text-zinc-500">Your friends join by private link or code. VOWLY never fills empty places with strangers.</p>
               <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#0C0C0F] p-3">
                 <div className="flex items-center gap-2 text-lime"><Users size={13} /><span className="telemetry text-[8px] font-bold">WEEKLY BUDDY</span></div>
                 <p className="mt-2 text-xs font-semibold text-zinc-200">&quot;You good?&quot;</p>
@@ -328,17 +192,15 @@ export default function Home() {
               </div>
               <h3 className="mt-5 font-display text-xl font-extrabold tracking-[-0.035em] text-white">Proof has a timestamp.</h3>
               <p className="mt-2 text-xs leading-6 text-zinc-400">A quick daily capture records the effort. A small timer gives you company at the hardest moment, starting.</p>
-              <div className="viewfinder-frame mt-6 aspect-[4/3] rounded-xl">
-                <Image src={proofs[0].image} alt="Morning run proof preview" fill unoptimized sizes="300px" className="object-cover" />
-                <Brackets />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-transparent" />
-                <div className="absolute bottom-3 left-3 z-10">
-                  <p className="font-mono text-lg font-extrabold tabular-nums text-white">5.0 KM</p>
-                  <p className="telemetry text-[8px] text-lime">05:12 AM · VERIFIED LIVE</p>
+              <div className="viewfinder-frame mt-6 flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-white/[0.14] bg-[#0C0C0F]">
+                <div className="text-center">
+                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-lime/20 bg-lime/[0.08] text-lime"><Camera size={25} /></span>
+                  <p className="mt-3 text-[10px] font-bold text-zinc-200">Your check-in appears here</p>
+                  <p className="mt-1 text-[9px] text-zinc-500">After you capture and submit real proof</p>
                 </div>
               </div>
               <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/[0.07] px-3 py-2 text-[9px] font-bold text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 20:00 START TOGETHER
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> PRIVATE FOCUS SESSIONS
               </div>
             </SpotlightCard>
 
@@ -360,7 +222,7 @@ export default function Home() {
                 <div className="mt-4 grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1">
                   {Array.from({ length: 90 }, (_,i) => <span key={i} className={"aspect-square rounded-[2px] " + (i % 9 === 0 ? "bg-[#F59E0B]" : i % 5 === 0 ? "bg-lime" : "bg-white/[0.07]")} />)}
                 </div>
-                <p className="mt-3 text-[9px] text-zinc-500">90-day consistency. Not a perfect-day contest.</p>
+                <p className="mt-3 text-[9px] text-zinc-500">Your own progress stays personal. Rest and missed days are not public badges.</p>
               </div>
             </SpotlightCard>
           </div>
@@ -377,8 +239,8 @@ export default function Home() {
           <div className="mt-7 flex gap-5 overflow-x-auto pb-2">
             <Chapter number="DAY 01" title="The Pact" active />
             <Chapter number="DAY 07" title="First Rhythm" />
-            <Chapter number="DAY 30" title="Identity Shift" />
-            <Chapter number="DAY 90" title="Unbreakable" />
+            <Chapter number="DAY 30" title="Steady Rhythm" />
+            <Chapter number="DAY 90" title="Longer View" />
           </div>
           <div className="mt-4 hidden h-px bg-gradient-to-r from-lime/60 via-white/10 to-transparent md:block" />
         </section>

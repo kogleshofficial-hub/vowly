@@ -32,6 +32,17 @@ export default async function SettingsPage() {
     ...(preferencesResult.data ?? {}),
     display_name: preferencesResult.data?.display_name || profileResult.data.username,
   } as VowlyPreferences;
+  const commitmentToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: preferences.timezone || "UTC",
+  }).format(new Date());
+  const { data: commitmentStatusRows } = membershipResult.data
+    ? await db.rpc("get_squad_commitment_status", {
+        p_squad_id: membershipResult.data.squad_id,
+        p_log_date: commitmentToday,
+      })
+    : { data: [] as { user_id: string; status_code: string }[] };
+  const isCommitmentPaused = ((commitmentStatusRows ?? []) as { user_id: string; status_code: string }[])
+    .find((row) => row.user_id === user.id)?.status_code === "paused";
 
   return (
     <div className="w-full space-y-6">
@@ -53,11 +64,11 @@ export default async function SettingsPage() {
             squadId={membershipResult.data.squad_id}
             initialHabitTitle={membershipResult.data.habit_title}
             initialScheduledDays={(membershipResult.data.scheduled_days as string[] | null) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
-            isPaused={Boolean(membershipResult.data.is_paused)}
+            isPaused={isCommitmentPaused}
             pauseResumeDate={membershipResult.data.pause_resume_date}
             totalVowsCompleted={membershipResult.data.total_vows_completed ?? 0}
             bestStreakEver={membershipResult.data.best_streak_ever ?? 0}
-            today={new Intl.DateTimeFormat("en-CA", { timeZone: preferences.timezone || "UTC" }).format(new Date())}
+            today={commitmentToday}
           />
         </section>
       )}

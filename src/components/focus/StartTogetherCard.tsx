@@ -239,40 +239,28 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
     setBusy(true);
     setError("");
     const db = createClient();
-    const { data: existing, error: lookupError } = await db.from("focus_session_participants")
-      .select("id,left_at")
-      .eq("session_id", sessionId)
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (lookupError) {
-      setError(lookupError.message);
+    const { data: { user } } = await db.auth.getUser();
+    if (!user || user.id !== userId) {
+      setError("Sign in again to join this session.");
       setBusy(false);
       return;
     }
-
-    const result = existing
-      ? existing.left_at
-        ? await db.from("focus_session_participants").update({ left_at: null, personal_goal: goal.trim() || null }).eq("id", existing.id)
-        : { error: null }
-      : await db.from("focus_session_participants").insert({
-          session_id: sessionId,
-          user_id: userId,
-          personal_goal: goal.trim() || null,
-        });
-
-    if (result.error) setError(result.error.message);
+    const { error: joinError } = await db.rpc("join_focus_session", {
+      p_session_id: sessionId,
+      p_personal_goal: goal.trim() || null,
+    });
+    if (joinError) setError(joinError.message);
     else await load();
     setBusy(false);
   }
 
   async function leave() {
-    if (!mine) return;
+    if (!mine || !activeSession) return;
     setBusy(true);
     setError("");
-    const { error: leaveError } = await createClient().from("focus_session_participants")
-      .update({ left_at: new Date().toISOString() })
-      .eq("id", mine.id);
+    const { error: leaveError } = await createClient().rpc("leave_focus_session", {
+      p_session_id: activeSession.id,
+    });
     if (leaveError) setError(leaveError.message);
     else await load();
     setBusy(false);

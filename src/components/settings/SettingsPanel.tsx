@@ -27,6 +27,9 @@ interface Props {
 interface FormState extends VowlyPreferences {
   username: string;
   avatar_url: string | null;
+  buddy_notifications_enabled: boolean;
+  buddy_quiet_hours_start: string;
+  buddy_quiet_hours_end: string;
 }
 
 async function compressAvatar(file: File): Promise<string> {
@@ -113,6 +116,9 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
     show_deadline_countdown: profile.showDeadlineCountdown,
     reminders_enabled: profile.remindersEnabled,
     reminder_time: initialPreferences.reminder_time || "20:00",
+    buddy_notifications_enabled: initialPreferences.buddy_notifications_enabled ?? true,
+    buddy_quiet_hours_start: initialPreferences.buddy_quiet_hours_start || "22:00",
+    buddy_quiet_hours_end: initialPreferences.buddy_quiet_hours_end || "07:00",
   }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,6 +152,9 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         show_deadline_countdown: profile.showDeadlineCountdown,
         reminders_enabled: profile.remindersEnabled,
         reminder_time: initialPreferences.reminder_time || "20:00",
+        buddy_notifications_enabled: initialPreferences.buddy_notifications_enabled ?? true,
+        buddy_quiet_hours_start: initialPreferences.buddy_quiet_hours_start || "22:00",
+        buddy_quiet_hours_end: initialPreferences.buddy_quiet_hours_end || "07:00",
       });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -205,6 +214,9 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
         .update({
           reminder_time: form.reminder_time || "20:00",
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+          buddy_notifications_enabled: form.buddy_notifications_enabled,
+          buddy_quiet_hours_start: form.buddy_quiet_hours_start || "22:00",
+          buddy_quiet_hours_end: form.buddy_quiet_hours_end || "07:00",
         })
         .eq("user_id", userId);
       if (reminderSaveError) throw reminderSaveError;
@@ -509,6 +521,37 @@ export function SettingsPanel({ initialUsername, initialPreferences }: Props) {
             label="Daily Check-In Reminder"
             description="Show an in-app reminder after this time when you visit VOWLY. Browser reminders work while the app is open."
           />
+          <div className="border-t border-white/[0.06]">
+            <Toggle
+              checked={form.buddy_notifications_enabled}
+              onChange={(value) => update("buddy_notifications_enabled", value)}
+              label="Private Buddy Check-Ins"
+              description="Allow your assigned weekly buddy to send a private You good? check-in when an eligible commitment is missed."
+            />
+            <div className="grid grid-cols-2 gap-3 pb-4">
+              <label className="block text-[10px] font-semibold text-zinc-400">
+                Quiet hours start
+                <input
+                  type="time"
+                  value={form.buddy_quiet_hours_start}
+                  onChange={(event) => update("buddy_quiet_hours_start", event.target.value)}
+                  className="mt-2 min-h-10 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-xs text-[#111315]"
+                />
+              </label>
+              <label className="block text-[10px] font-semibold text-zinc-400">
+                Quiet hours end
+                <input
+                  type="time"
+                  value={form.buddy_quiet_hours_end}
+                  onChange={(event) => update("buddy_quiet_hours_end", event.target.value)}
+                  className="mt-2 min-h-10 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-xs text-[#111315]"
+                />
+              </label>
+            </div>
+            <p className="pb-3 text-[9px] leading-4 text-zinc-600">
+              Quiet hours use your saved local timezone. Set the same start and end time to disable quiet hours.
+            </p>
+          </div>
           {mounted && (
             <button
               type="button"

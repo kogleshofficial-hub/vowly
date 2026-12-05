@@ -31,20 +31,23 @@ type SquadMemberRow = {
   habit_title: string;
   status: string;
   role: string;
-  daily_deadline_hour: number;
   agreed_to_pact: boolean;
   agreed_at: string | null;
-  missed_yesterday: boolean;
-  comeback_count: number;
   joined_at: string;
-  reminder_time: string;
-  reminders_enabled: boolean;
+  total_vows_completed: number;
+  best_streak_ever: number;
+};
+
+type MySquadCommitmentSettings = {
+  squad_id: string;
+  habit_title: string;
+  daily_deadline_hour: number;
   scheduled_days: string[];
   is_paused: boolean;
-  paused_at: string | null;
   pause_resume_date: string | null;
   total_vows_completed: number;
   best_streak_ever: number;
+  joined_at: string;
 };
 
 type SignedFeedItem = ProofFeedItem & {
@@ -221,18 +224,21 @@ export default async function DashboardPage({
 
   let squad: Squad | null = null;
   let members: SquadMemberRow[] = [];
+  let mySquadCommitmentSettings: MySquadCommitmentSettings | null = null;
   let peerMap = new Map<string, PeerProfile>();
 
   if (membership?.squad_id) {
     const { error: missedRefreshError } = await db.rpc("refresh_squad_missed_yesterday", { p_squad_id: membership.squad_id });
     if (missedRefreshError) console.warn("VOWLY comeback state could not refresh.", missedRefreshError);
 
-    const [{ data: squadData }, { data: memberRows }] = await Promise.all([
+    const [{ data: squadData }, { data: memberRows }, { data: ownSettingsRows }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
-      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled,scheduled_days,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever").eq("squad_id", membership.squad_id).eq("status", "active"),
+      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,agreed_to_pact,agreed_at,joined_at,total_vows_completed,best_streak_ever").eq("squad_id", membership.squad_id).eq("status", "active"),
+      db.rpc("get_my_squad_commitment_settings", { p_squad_id: membership.squad_id }),
     ]);
     squad = squadData as Squad | null;
     members = (memberRows ?? []) as SquadMemberRow[];
+    mySquadCommitmentSettings = ((ownSettingsRows ?? []) as MySquadCommitmentSettings[])[0] ?? null;
 
     if (members.length > 0) {
       const { data: peers } = await db.from("squad_peer_profiles")
@@ -313,7 +319,10 @@ export default async function DashboardPage({
 
 
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
-  const myMembership = members.find((member) => member.user_id === user.id);
+  const myMembershipRow = members.find((member) => member.user_id === user.id);
+  const myMembership = myMembershipRow && mySquadCommitmentSettings
+    ? { ...myMembershipRow, ...mySquadCommitmentSettings }
+    : myMembershipRow;
   const { data: ownCommitmentStatuses } = squad
     ? await db.rpc("get_squad_commitment_status", {
         p_squad_id: squad.id,

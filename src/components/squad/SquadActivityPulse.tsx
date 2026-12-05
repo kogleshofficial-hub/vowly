@@ -35,14 +35,17 @@ export function SquadActivityPulse({
   const [now, setNow] = useState(0);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
     let channel: RealtimeChannel | null = null;
     let active = true;
-    setNow(Date.now());
+    const initialFrame = window.requestAnimationFrame(() => {
+      if (active) setNow(Date.now());
+    });
     const timer = window.setInterval(() => {
       if (active) setNow(Date.now());
     }, 60000);
@@ -71,6 +74,7 @@ export function SquadActivityPulse({
 
     return () => {
       active = false;
+      window.cancelAnimationFrame(initialFrame);
       window.clearInterval(timer);
       window.clearInterval(refreshTimer);
       if (channel) void db.removeChannel(channel);

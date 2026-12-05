@@ -254,3 +254,131 @@ option { background: #0C0C0F; color: #F4F4F5; }
     transition-duration: .01ms !important;
   }
 }
+
+
+.vowly-dashboard {
+  color-scheme: light;
+  color: #111315;
+  background: #FAF9F6;
+  border: 1px solid rgba(17, 19, 21, 0.06);
+  border-radius: 28px;
+  padding: clamp(16px, 2vw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+.vowly-dashboard .surface-card,
+.vowly-dashboard .panel {
+  color: #111315;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(17, 19, 21, 0.09) !important;
+  box-shadow: 0 12px 34px -28px rgba(17, 19, 21, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.vowly-dashboard [class~="bg-white"] {
+  background-color: #FFFFFF !important;
+}
+.vowly-dashboard [class*="bg-[#FAF9F6]"],
+.vowly-dashboard [class*="bg-[#F7F6F2]"] {
+  background-color: #FAF9F6 !important;
+}
+.vowly-dashboard [class*="bg-[#F3F2EE]"],
+.vowly-dashboard [class*="bg-[#F2F0EB]"],
+.vowly-dashboard [class*="bg-[#EAE7E0]"] {
+  background-color: #F3F2EE !important;
+}
+.vowly-dashboard [class*="bg-[#FDF3EF]"] {
+  background-color: rgba(217, 93, 57, 0.08) !important;
+}
+.vowly-dashboard [class*="bg-[#111114]"],
+.vowly-dashboard [class*="bg-[#141418]"],
+.vowly-dashboard [class*="bg-[#0C0C0F]"],
+.vowly-dashboard [class*="bg-black/"] {
+  color: #111315 !important;
+  background-color: #F3F2EE !important;
+}
+.vowly-dashboard [class~="bg-[#D95D39]"],
+.vowly-dashboard [class*="bg-[#D95D39]"] {
+  color: #FFFFFF !important;
+  background-color: #D95D39 !important;
+}
+.vowly-dashboard [class*="text-[#111315]"],
+.vowly-dashboard [class*="text-[#303640]"],
+.vowly-dashboard [class*="text-[#33383F]"] {
+  color: #111315 !important;
+}
+.vowly-dashboard [class*="text-[#F4F4F5]"] {
+  color: #111315 !important;
+}
+.vowly-dashboard [class*="text-[#525866]"],
+.vowly-dashboard [class*="text-[#4E545F]"] {
+  color: #525866 !important;
+}
+.vowly-dashboard [class*="text-[#626A75]"],
+.vowly-dashboard [class*="text-[#7E8591]"],
+.vowly-dashboard [class*="text-[#868C98]"],
+.vowly-dashboard [class*="text-zinc-300"],
+.vowly-dashboard [class*="text-zinc-400"],
+.vowly-dashboard [class*="text-zinc-500"] {
+  color: #626A75 !important;
+}
+.vowly-dashboard [class*="text-zinc-600"],
+.vowly-dashboard [class*="text-zinc-700"] {
+  color: #7E8591 !important;
+}
+.vowly-dashboard .text-lime,
+.vowly-dashboard [class*="text-[#D95D39]"],
+.vowly-dashboard [class*="text-[#A84123]"] {
+  color: #A84123 !important;
+}
+.vowly-dashboard [class*="text-[#15803D]"],
+.vowly-dashboard [class*="text-[#166534]"] {
+  color: #166534 !important;
+}
+.vowly-dashboard [class*="border-white/"],
+.vowly-dashboard [class*="border-[#111315]"] {
+  border-color: rgba(17, 19, 21, 0.09) !important;
+}
+.vowly-dashboard [class*="border-[#D95D39]"],
+.vowly-dashboard [class*="border-[#A84123]"] {
+  border-color: rgba(217, 93, 57, 0.24) !important;
+}
+.vowly-dashboard input,
+.vowly-dashboard select,
+.vowly-dashboard textarea {
+  color: #111315;
+  background-color: #FFFFFF;
+  border-color: rgba(17, 19, 21, 0.12);
+}
+.vowly-dashboard input::placeholder {
+  color: #7E8591;
+}
+.vowly-dashboard option {
+  color: #111315;
+  background: #FFFFFF;
+}
+.vowly-dashboard .tactile-button,
+.vowly-dashboard .btn-primary {
+  color: #FFFFFF !important;
+  background: #D95D39 !important;
+  border-color: rgba(217, 93, 57, 0.24) !important;
+  border-bottom: 3px solid #A84123 !important;
+  box-shadow: 0 2px 3px rgba(17, 19, 21, 0.1), 0 8px 22px -14px rgba(217, 93, 57, 0.45);
+}
+.vowly-dashboard .tactile-button:active,
+.vowly-dashboard .btn-primary:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px !important;
+}
+.vowly-dashboard .signal-pulse {
+  animation: vowly-emerald-pulse 2.4s ease-out infinite;
+}
+@keyframes vowly-emerald-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.16); }
+  50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+}
+@media (max-width: 640px) {
+  .vowly-dashboard {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 14px;
+  }
+}

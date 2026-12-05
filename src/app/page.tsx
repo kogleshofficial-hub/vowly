@@ -14,7 +14,6 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TactileLink } from "@/components/ui/TactileButton";
@@ -385,7 +384,7 @@ export default function Home() {
                       <span className="telemetry text-[9px] font-bold">03 · RETURN STRONGER</span>
                     </div>
                     <h3 className="mt-4 font-display text-2xl font-semibold tracking-[-0.035em] text-zinc-950">Your streak stays yours.</h3>
-                    <p className="mt-2 max-w-md text-xs leading-6 text-zinc-600">One teammate's rest day does not erase your own record. Your own commitment has its own schedule, history and return path.</p>
+                    <p className="mt-2 max-w-md text-xs leading-6 text-zinc-600">One teammate&apos;s rest day does not erase your own record. Your own commitment has its own schedule, history and return path.</p>
                     <div className="mt-5 flex items-center gap-3">
                       <button type="button" role="switch" aria-checked={shieldEnabled} onClick={() => setShieldEnabled((value) => !value)} className={"relative h-7 w-12 rounded-full border transition " + (shieldEnabled ? "border-emerald-600 bg-emerald-500" : "border-zinc-300 bg-zinc-200")}>
                         <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition " + (shieldEnabled ? "left-[23px]" : "left-0.5")} />

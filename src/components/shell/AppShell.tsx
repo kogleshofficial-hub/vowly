@@ -405,7 +405,7 @@ function RightContextPanel({
           <div>
             <p className="text-[10px] font-bold tracking-[.16em] text-zinc-500">WEEKLY REVIEW</p>
             <h3 className="mt-1 text-sm font-bold text-zinc-950">Weekly Squad Recap</h3>
-            <p className="mt-1 text-[10px] leading-5 text-zinc-500">Review your squad's real check-ins, returns and shared rhythm.</p>
+            <p className="mt-1 text-[10px] leading-5 text-zinc-500">Review your squad&apos;s real check-ins, returns and shared rhythm.</p>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Clock3 size={17} /></span>
         </div>

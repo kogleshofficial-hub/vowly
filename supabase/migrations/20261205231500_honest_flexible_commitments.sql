@@ -1,0 +1,328 @@
+-- VOWLY Honest & Flexible Commitments
+-- Idempotent migration source. The existing buddy, focus, proof, and squad systems are preserved.
+
+ALTER TABLE public.squad_members
+  ADD COLUMN IF NOT EXISTS scheduled_days text[] NOT NULL DEFAULT ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[],
+  ADD COLUMN IF NOT EXISTS is_paused boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS paused_at timestamptz,
+  ADD COLUMN IF NOT EXISTS pause_resume_date date,
+  ADD COLUMN IF NOT EXISTS total_vows_completed integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS best_streak_ever integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS scheduled_days_effective_on date NOT NULL DEFAULT CURRENT_DATE;
+
+CREATE TABLE IF NOT EXISTS public.daily_commitment_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  squad_id uuid NOT NULL REFERENCES public.squads(id) ON DELETE CASCADE,
+  log_date date NOT NULL,
+  log_status text NOT NULL DEFAULT 'completed' CHECK (log_status IN ('completed','absence_checkin','paused','missed')),
+  absence_preset text,
+  is_private_to_user boolean NOT NULL DEFAULT false,
+  grace_shield_checked boolean NOT NULL DEFAULT false,
+  grace_shield_used boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT daily_commitment_logs_user_squad_date_unique UNIQUE(user_id, squad_id, log_date),
+  CONSTRAINT daily_commitment_logs_absence_preset_check CHECK (absence_preset IS NULL OR absence_preset IN ('Missed today, back tomorrow','Taking a rest day','Need to adjust my schedule')),
+  CONSTRAINT daily_commitment_logs_preset_matches_status CHECK (
+    (log_status = 'absence_checkin' AND absence_preset IS NOT NULL)
+    OR (log_status <> 'absence_checkin' AND absence_preset IS NULL)
+  )
+);
+
+ALTER TABLE public.daily_commitment_logs
+  ADD COLUMN IF NOT EXISTS absence_preset text,
+  ADD COLUMN IF NOT EXISTS is_private_to_user boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS grace_shield_checked boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS grace_shield_used boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.daily_commitment_logs'::regclass AND conname = 'daily_commitment_logs_user_squad_date_unique') THEN
+    ALTER TABLE public.daily_commitment_logs ADD CONSTRAINT daily_commitment_logs_user_squad_date_unique UNIQUE(user_id, squad_id, log_date);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.daily_commitment_logs'::regclass AND conname = 'daily_commitment_logs_log_status_check') THEN
+    ALTER TABLE public.daily_commitment_logs ADD CONSTRAINT daily_commitment_logs_log_status_check CHECK(log_status IN ('completed','absence_checkin','paused','missed'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.daily_commitment_logs'::regclass AND conname = 'daily_commitment_logs_absence_preset_check') THEN
+    ALTER TABLE public.daily_commitment_logs ADD CONSTRAINT daily_commitment_logs_absence_preset_check CHECK(absence_preset IS NULL OR absence_preset IN ('Missed today, back tomorrow','Taking a rest day','Need to adjust my schedule'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.daily_commitment_logs'::regclass AND conname = 'daily_commitment_logs_preset_matches_status') THEN
+    ALTER TABLE public.daily_commitment_logs ADD CONSTRAINT daily_commitment_logs_preset_matches_status CHECK(
+      (log_status = 'absence_checkin' AND absence_preset IS NOT NULL)
+      OR (log_status <> 'absence_checkin' AND absence_preset IS NULL)
+    );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.squad_members'::regclass AND conname = 'squad_members_commitment_counters_nonnegative') THEN
+    ALTER TABLE public.squad_members ADD CONSTRAINT squad_members_commitment_counters_nonnegative CHECK(total_vows_completed >= 0 AND best_streak_ever >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.squad_members'::regclass AND conname = 'squad_members_scheduled_days_valid') THEN
+    ALTER TABLE public.squad_members ADD CONSTRAINT squad_members_scheduled_days_valid CHECK(cardinality(scheduled_days) BETWEEN 1 AND 7 AND scheduled_days <@ ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[]);
+  END IF;
+END;
+$constraints$;
+
+CREATE TABLE IF NOT EXISTS public.squad_member_schedule_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  squad_member_id uuid NOT NULL REFERENCES public.squad_members(id) ON DELETE CASCADE,
+  effective_from date NOT NULL,
+  scheduled_days text[] NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS squad_member_schedule_history_member_date_uidx
+  ON public.squad_member_schedule_history(squad_member_id, effective_from);
+CREATE INDEX IF NOT EXISTS daily_commitment_logs_squad_date_idx
+  ON public.daily_commitment_logs(squad_id, log_date DESC);
+CREATE INDEX IF NOT EXISTS daily_commitment_logs_user_date_idx
+  ON public.daily_commitment_logs(user_id, log_date DESC);
+
+ALTER TABLE public.daily_commitment_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.squad_member_schedule_history ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS commitment_logs_read_own ON public.daily_commitment_logs;
+CREATE POLICY commitment_logs_read_own ON public.daily_commitment_logs
+  FOR SELECT TO authenticated USING(user_id = (SELECT auth.uid()));
+DROP POLICY IF EXISTS commitment_logs_insert_own ON public.daily_commitment_logs;
+CREATE POLICY commitment_logs_insert_own ON public.daily_commitment_logs
+  FOR INSERT TO authenticated WITH CHECK (
+    user_id = (SELECT auth.uid()) AND log_status <> 'completed'
+    AND EXISTS (SELECT 1 FROM public.squad_members sm WHERE sm.squad_id = daily_commitment_logs.squad_id AND sm.user_id = (SELECT auth.uid()) AND sm.status = 'active')
+  );
+DROP POLICY IF EXISTS commitment_logs_update_own ON public.daily_commitment_logs;
+CREATE POLICY commitment_logs_update_own ON public.daily_commitment_logs
+  FOR UPDATE TO authenticated USING(user_id = (SELECT auth.uid())) WITH CHECK (
+    user_id = (SELECT auth.uid()) AND log_status <> 'completed'
+    AND EXISTS (SELECT 1 FROM public.squad_members sm WHERE sm.squad_id = daily_commitment_logs.squad_id AND sm.user_id = (SELECT auth.uid()) AND sm.status = 'active')
+  );
+DROP POLICY IF EXISTS squad_member_schedule_history_read_own ON public.squad_member_schedule_history;
+CREATE POLICY squad_member_schedule_history_read_own ON public.squad_member_schedule_history
+  FOR SELECT TO authenticated USING(EXISTS (
+    SELECT 1 FROM public.squad_members sm WHERE sm.id = squad_member_schedule_history.squad_member_id AND sm.user_id = (SELECT auth.uid())
+  ));
+GRANT SELECT, INSERT, UPDATE ON public.daily_commitment_logs TO authenticated;
+GRANT SELECT ON public.squad_member_schedule_history TO authenticated;
+REVOKE ALL ON public.daily_commitment_logs FROM anon;
+REVOKE ALL ON public.squad_member_schedule_history FROM anon;
+
+INSERT INTO public.daily_commitment_logs(squad_id,user_id,log_date,log_status)
+SELECT dp.squad_id,dp.user_id,dp.proof_date,'completed'
+FROM public.daily_proofs dp
+ON CONFLICT(user_id,squad_id,log_date) DO UPDATE SET
+  log_status='completed',absence_preset=NULL,is_private_to_user=false,updated_at=now();
+
+UPDATE public.squad_members sm
+SET total_vows_completed = greatest(sm.total_vows_completed, counts.total_count),
+    best_streak_ever = greatest(sm.best_streak_ever, coalesce(p.longest_streak,0), coalesce(p.current_streak,0))
+FROM (SELECT squad_id,user_id,count(*)::integer AS total_count FROM public.daily_proofs GROUP BY squad_id,user_id) counts
+LEFT JOIN public.profiles p ON p.id = counts.user_id
+WHERE sm.squad_id = counts.squad_id AND sm.user_id = counts.user_id;
+
+INSERT INTO public.squad_member_schedule_history(squad_member_id,effective_from,scheduled_days)
+SELECT sm.id, (sm.joined_at AT TIME ZONE coalesce(nullif(pp.timezone,''),'UTC'))::date, sm.scheduled_days
+FROM public.squad_members sm
+LEFT JOIN public.profile_preferences pp ON pp.user_id = sm.user_id
+ON CONFLICT(squad_member_id,effective_from) DO NOTHING;
+
+
+CREATE OR REPLACE FUNCTION public.log_one_tap_absence(p_squad_id uuid, p_preset text)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+declare uid uuid:=(select auth.uid()); m public.squad_members%rowtype; tz text:='UTC'; d date; buddy uuid; metrics jsonb;
+begin
+ if uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_preset not in('Missed today, back tomorrow','Taking a rest day','Need to adjust my schedule') then raise exception 'Invalid absence preset' using errcode='22023'; end if;
+ select * into m from public.squad_members where squad_id=p_squad_id and user_id=uid and status='active' for update;
+ if not found then raise exception 'Active squad membership required' using errcode='42501'; end if;
+ if m.is_paused then raise exception 'Your commitment is paused' using errcode='22023'; end if;
+ select coalesce(nullif(timezone,''),'UTC') into tz from public.profile_preferences where user_id=uid;
+ if not exists(select 1 from pg_catalog.pg_timezone_names where name=tz) then tz:='UTC'; end if;
+ d:=(pg_catalog.now() at time zone tz)::date;
+ if exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d)
+ or exists(select 1 from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='completed') then
+  raise exception 'Today is already checked in' using errcode='23505';
+ end if;
+ insert into public.daily_commitment_logs(squad_id,user_id,log_date,log_status,absence_preset,is_private_to_user)
+ values(p_squad_id,uid,d,'absence_checkin',p_preset,true)
+ on conflict(user_id,squad_id,log_date) do update set
+  log_status='absence_checkin',absence_preset=excluded.absence_preset,is_private_to_user=true,
+  grace_shield_used=false,grace_shield_checked=false,updated_at=now();
+ select b.buddy_id into buddy from public.squad_buddies b
+ join public.squad_members bm on bm.squad_id=b.squad_id and bm.user_id=b.buddy_id and bm.status='active'
+ where b.squad_id=p_squad_id and b.user_id=uid
+ and b.week_start_date between date_trunc('week',d::timestamp)::date-1 and date_trunc('week',d::timestamp)::date+1
+ order by b.week_start_date desc limit 1;
+ if buddy is not null then
+  insert into public.buddy_pings(squad_id,sender_id,recipient_id,prompt_text)
+  values(p_squad_id,uid,buddy,'A quiet check-in was logged. You good?');
+ end if;
+ metrics:=private.reconcile_commitment_streak(p_squad_id,uid);
+ return pg_catalog.jsonb_build_object('log_status','absence_checkin','log_date',d,'is_private_to_user',true,'metrics',metrics);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.toggle_commitment_pause(p_squad_id uuid, p_pause boolean, p_resume_date date DEFAULT NULL::date)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+declare uid uuid:=(select auth.uid()); m public.squad_members%rowtype; tz text:='UTC'; d date; start_day date; metrics jsonb;
+begin
+ perform pg_catalog.set_config('vowly.allow_commitment_mutation','on',true);
+ if uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_pause is null then raise exception 'Choose pause or resume' using errcode='22023'; end if;
+ select * into m from public.squad_members where squad_id=p_squad_id and user_id=uid and status='active' for update;
+ if not found then raise exception 'Active squad membership required' using errcode='42501'; end if;
+ select coalesce(nullif(timezone,''),'UTC') into tz from public.profile_preferences where user_id=uid;
+ if not exists(select 1 from pg_catalog.pg_timezone_names where name=tz) then tz:='UTC'; end if;
+ d:=(pg_catalog.now() at time zone tz)::date;
+ if p_pause then
+  if m.is_paused then return pg_catalog.jsonb_build_object('is_paused',true,'pause_resume_date',m.pause_resume_date); end if;
+  if p_resume_date is not null and p_resume_date<=d then raise exception 'Resume date must be after today' using errcode='22023'; end if;
+  if exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d)
+  or exists(select 1 from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status in('completed','absence_checkin')) then
+   raise exception 'Today already has a check-in. Pause can begin tomorrow.' using errcode='23505';
+  end if;
+  update public.squad_members set is_paused=true,paused_at=now(),pause_resume_date=p_resume_date where id=m.id;
+  insert into public.daily_commitment_logs(squad_id,user_id,log_date,log_status)
+  values(p_squad_id,uid,d,'paused')
+  on conflict(user_id,squad_id,log_date) do update set
+   log_status=case when public.daily_commitment_logs.log_status in('completed','absence_checkin') then public.daily_commitment_logs.log_status else 'paused' end,
+   absence_preset=case when public.daily_commitment_logs.log_status='absence_checkin' then public.daily_commitment_logs.absence_preset else null end,
+   is_private_to_user=case when public.daily_commitment_logs.log_status='absence_checkin' then public.daily_commitment_logs.is_private_to_user else false end,updated_at=now();
+  if p_resume_date is not null and p_resume_date>d+1 then
+   insert into public.daily_commitment_logs(squad_id,user_id,log_date,log_status)
+   select p_squad_id,uid,g::date,'paused' from pg_catalog.generate_series((d+1)::timestamp,(p_resume_date-1)::timestamp,interval '1 day') g
+   on conflict(user_id,squad_id,log_date) do update set
+    log_status=case when public.daily_commitment_logs.log_status in('completed','absence_checkin') then public.daily_commitment_logs.log_status else 'paused' end,updated_at=now();
+  end if;
+ else
+  if not m.is_paused then return pg_catalog.jsonb_build_object('is_paused',false,'pause_resume_date',null); end if;
+  start_day:=(m.paused_at at time zone tz)::date;
+  if start_day<d then
+   insert into public.daily_commitment_logs(squad_id,user_id,log_date,log_status)
+   select p_squad_id,uid,g::date,'paused' from pg_catalog.generate_series(start_day::timestamp,(d-1)::timestamp,interval '1 day') g
+   where not exists(select 1 from public.daily_proofs dp where dp.squad_id=p_squad_id and dp.user_id=uid and dp.proof_date=g::date)
+   on conflict(user_id,squad_id,log_date) do update set
+    log_status=case when public.daily_commitment_logs.log_status in('completed','absence_checkin') then public.daily_commitment_logs.log_status else 'paused' end,updated_at=now();
+  end if;
+  if start_day=d then
+   delete from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='paused'
+    and not exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d);
+  end if;
+  update public.squad_members set is_paused=false,paused_at=null,pause_resume_date=null where id=m.id;
+ end if;
+ metrics:=private.reconcile_commitment_streak(p_squad_id,uid);
+ return pg_catalog.jsonb_build_object('is_paused',p_pause,'pause_resume_date',case when p_pause then p_resume_date else null end,'metrics',metrics);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_flexible_commitment(p_squad_id uuid, p_habit_title text, p_scheduled_days text[])
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+declare
+ uid uuid:=(select auth.uid());
+ title_value text:=pg_catalog.btrim(coalesce(p_habit_title,''));
+ tz text:='UTC';
+ d date;
+ m public.squad_members%rowtype;
+ metrics jsonb;
+begin
+ perform pg_catalog.set_config('vowly.allow_commitment_mutation','on',true);
+ if uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if pg_catalog.char_length(title_value) not between 3 and 120 then raise exception 'Daily target must be between 3 and 120 characters' using errcode='22023'; end if;
+ if p_scheduled_days is null or pg_catalog.cardinality(p_scheduled_days) not between 1 and 7
+  or not(p_scheduled_days <@ array['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[])
+  or pg_catalog.cardinality(p_scheduled_days)<>(select count(distinct day_value) from pg_catalog.unnest(p_scheduled_days) as x(day_value)) then
+  raise exception 'Select at least one valid day, without duplicates' using errcode='22023';
+ end if;
+ select * into m from public.squad_members where squad_id=p_squad_id and user_id=uid and status='active' for update;
+ if not found then raise exception 'Active squad membership required' using errcode='42501'; end if;
+ select coalesce(nullif(timezone,''),'UTC') into tz from public.profile_preferences where user_id=uid;
+ if not exists(select 1 from pg_catalog.pg_timezone_names where name=tz) then tz:='UTC'; end if;
+ d:=(pg_catalog.now() at time zone tz)::date;
+ insert into public.squad_member_schedule_history(squad_member_id,effective_from,scheduled_days)
+ values(m.id,(m.joined_at at time zone tz)::date,m.scheduled_days)
+ on conflict(squad_member_id,effective_from) do nothing;
+ update public.squad_members set habit_title=title_value,scheduled_days=p_scheduled_days,scheduled_days_effective_on=d+1
+ where id=m.id;
+ insert into public.squad_member_schedule_history(squad_member_id,effective_from,scheduled_days)
+ values(m.id,d+1,p_scheduled_days)
+ on conflict(squad_member_id,effective_from) do update set scheduled_days=excluded.scheduled_days;
+ metrics:=private.reconcile_commitment_streak(p_squad_id,uid);
+ return pg_catalog.jsonb_build_object('habit_title',title_value,'scheduled_days',p_scheduled_days,'scheduled_days_effective_on',d+1,'metrics',metrics);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_squad_commitment_status(p_squad_id uuid, p_log_date date DEFAULT NULL)
+RETURNS TABLE(user_id uuid, status_code text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_timezone text := 'UTC';
+  v_date date;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING errcode = '42501';
+  END IF;
+
+  SELECT coalesce(nullif(pp.timezone, ''), 'UTC') INTO v_timezone
+  FROM public.profile_preferences pp WHERE pp.user_id = v_uid;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone) THEN
+    v_timezone := 'UTC';
+  END IF;
+  v_date := coalesce(p_log_date, (pg_catalog.now() AT TIME ZONE v_timezone)::date);
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.squad_members viewer
+    WHERE viewer.squad_id = p_squad_id AND viewer.user_id = v_uid AND viewer.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Active squad membership required' USING errcode = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT sm.user_id,
+    CASE
+      WHEN EXISTS (
+        SELECT 1 FROM public.daily_proofs dp
+        WHERE dp.squad_id = sm.squad_id AND dp.user_id = sm.user_id AND dp.proof_date = v_date
+      ) OR log_row.log_status = 'completed' THEN 'checked_in'
+      WHEN log_row.log_status = 'absence_checkin' THEN
+        CASE WHEN log_row.absence_preset = 'Taking a rest day' THEN 'rest_day' ELSE 'back_tomorrow' END
+      WHEN log_row.log_status = 'paused' OR (
+        sm.is_paused AND sm.paused_at IS NOT NULL
+        AND v_date >= (sm.paused_at AT TIME ZONE coalesce(nullif(pref.timezone, ''), 'UTC'))::date
+        AND (sm.pause_resume_date IS NULL OR v_date < sm.pause_resume_date)
+      ) THEN 'paused'
+      WHEN log_row.log_status = 'missed' THEN 'missed'
+      WHEN NOT (
+        CASE extract(isodow FROM v_date)::integer
+          WHEN 1 THEN 'Mon' WHEN 2 THEN 'Tue' WHEN 3 THEN 'Wed'
+          WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' WHEN 6 THEN 'Sat' ELSE 'Sun'
+        END = ANY(coalesce(history.scheduled_days,
+          CASE WHEN v_date >= sm.scheduled_days_effective_on THEN sm.scheduled_days
+          ELSE ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[] END))
+      ) THEN 'scheduled_rest'
+      WHEN v_date < (pg_catalog.now() AT TIME ZONE coalesce(nullif(pref.timezone, ''), 'UTC'))::date THEN 'missed'
+      ELSE 'ready'
+    END
+  FROM public.squad_members sm
+  LEFT JOIN public.profile_preferences pref ON pref.user_id = sm.user_id
+  LEFT JOIN public.daily_commitment_logs log_row
+    ON log_row.squad_id = sm.squad_id AND log_row.user_id = sm.user_id AND log_row.log_date = v_date
+  LEFT JOIN LATERAL (
+    SELECT sh.scheduled_days FROM public.squad_member_schedule_history sh
+    WHERE sh.squad_member_id = sm.id AND sh.effective_from <= v_date
+    ORDER BY sh.effective_from DESC LIMIT 1
+  ) history ON true
+  WHERE sm.squad_id = p_squad_id AND sm.status = 'active'
+  ORDER BY sm.joined_at;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.log_one_tap_absence(uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.log_one_tap_absence(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.toggle_commitment_pause(uuid,boolean,date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.toggle_commitment_pause(uuid,boolean,date) TO authenticated;
+REVOKE ALL ON FUNCTION public.update_flexible_commitment(uuid,text,text[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_flexible_commitment(uuid,text,text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_squad_commitment_status(uuid,date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_squad_commitment_status(uuid,date) TO authenticated;

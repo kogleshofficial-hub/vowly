@@ -86,16 +86,23 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       }
 
       if (candidate && candidate.user_id !== userId) {
-        const { data: inserted } = await db.from("squad_buddies").upsert({
-          squad_id: squadId,
-          user_id: userId,
-          buddy_id: candidate.user_id,
-          week_start_date: weekStartDate,
-          pairing_mode: previous?.pairing_mode ?? "auto_rotate",
-        }, { onConflict: "squad_id,user_id,week_start_date" })
-          .select("id,buddy_id,pairing_mode")
-          .single();
-        selected = inserted as Pairing | null;
+        const { error: pairingError } = await db.rpc("set_weekly_buddy_pair", {
+          p_squad_id: squadId,
+          p_buddy_id: candidate.user_id,
+          p_week_start_date: weekStartDate,
+          p_pairing_mode: previous?.pairing_mode ?? "auto_rotate",
+        });
+        if (pairingError) {
+          setError(pairingError.message);
+        } else {
+          const { data: inserted } = await db.from("squad_buddies")
+            .select("id,buddy_id,pairing_mode")
+            .eq("squad_id", squadId)
+            .eq("user_id", userId)
+            .eq("week_start_date", weekStartDate)
+            .maybeSingle();
+          selected = inserted as Pairing | null;
+        }
       }
     }
 
@@ -193,14 +200,17 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   }
 
   async function chooseBuddy(buddyId: string, mode: Pairing["pairing_mode"]) {
-    if (!buddyId || buddyId === userId) return;
+    if (!buddyId || buddyId === userId || busy) return;
     setBusy(true);
     setError("");
-    const { data, error: saveError } = await createClient().from("squad_buddies").upsert({
-      squad_id: squadId, user_id: userId, buddy_id: buddyId, week_start_date: weekStartDate, pairing_mode: mode,
-    }, { onConflict: "squad_id,user_id,week_start_date" }).select("id,buddy_id,pairing_mode").single();
+    const { error: saveError } = await createClient().rpc("set_weekly_buddy_pair", {
+      p_squad_id: squadId,
+      p_buddy_id: buddyId,
+      p_week_start_date: weekStartDate,
+      p_pairing_mode: mode,
+    });
     if (saveError) setError(saveError.message);
-    else { setPairing(data as Pairing); await load(); }
+    else await load();
     setBusy(false);
   }
 

@@ -129,15 +129,17 @@ function CountdownCard({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
     const update = () => setNow(Date.now());
-    update();
+    const frame = window.requestAnimationFrame(update);
     const timer = window.setInterval(update, 1000);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
     };
   }, [mounted]);
@@ -476,7 +478,8 @@ export function AppShell({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const drawerCloseRef = useRef<HTMLButtonElement>(null);

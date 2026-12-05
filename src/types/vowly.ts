@@ -32,6 +32,9 @@ export interface VowlyPreferences {
   reminders_enabled: boolean;
   timezone?: string;
   reminder_time?: string;
+  buddy_notifications_enabled?: boolean;
+  buddy_quiet_hours_start?: string;
+  buddy_quiet_hours_end?: string;
 }
 
 export interface VowlyProfileSettings {

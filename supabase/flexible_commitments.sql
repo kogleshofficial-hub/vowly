@@ -752,6 +752,8 @@ grant execute on function public.reply_weekly_buddy_ping(uuid, text) to authenti
 
 NOTIFY pgrst, 'reload schema';
 
+drop function if exists public.get_my_squad_commitment_settings(uuid);
+
 create function public.get_my_squad_commitment_settings(p_squad_id uuid default null)
 returns table (
   id uuid,

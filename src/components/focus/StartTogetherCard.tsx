@@ -296,7 +296,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
 
       {!squadId && (
         <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#0C0C0F] p-3">
-          <p className="text-[10px] leading-5 text-zinc-400">Start a private focus room with people you know. Create a squad or join a friend's invite.</p>
+          <p className="text-[10px] leading-5 text-zinc-400">Start a private focus room with people you know. Create a squad or join a friend&apos;s invite.</p>
           <Link href="/dashboard#squad-setup" className="mt-2 inline-flex text-[10px] font-bold text-lime underline underline-offset-4">
             Set up your squad
           </Link>
@@ -386,7 +386,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
             </button>
             {sessionComplete && mine && !alreadyCheckedIn && (
               <button type="button" onClick={sealVow} className="tactile-button rounded-lg px-3 py-2 text-[10px] font-extrabold">
-                <CheckCircle2 size={12} className="mr-1 inline" /> Seal Today's Vow
+                <CheckCircle2 size={12} className="mr-1 inline" /> Seal Today&apos;s Vow
               </button>
             )}
             {sessionComplete && mine && alreadyCheckedIn && <span className="text-[10px] font-semibold text-lime">Vow checked in</span>}

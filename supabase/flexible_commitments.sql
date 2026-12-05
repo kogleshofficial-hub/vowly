@@ -204,10 +204,9 @@ begin
    on conflict(user_id,squad_id,log_date) do update set
     log_status=case when public.daily_commitment_logs.log_status in('completed','absence_checkin') then public.daily_commitment_logs.log_status else 'paused' end,updated_at=now();
   end if;
-  if start_day=d then
-   delete from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='paused'
+  -- The current day becomes active immediately when the member resumes.
+  delete from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='paused'
     and not exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d);
-  end if;
   -- Remove future pause placeholders when the member resumes before the selected date.
   if m.pause_resume_date is not null and m.pause_resume_date>d then
    delete from public.daily_commitment_logs pause_row

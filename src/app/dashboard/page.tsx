@@ -346,7 +346,7 @@ export default async function DashboardPage({
     log_date: string;
     log_status: string;
     status_label: string;
-  }[]).map((row) => {
+  }[]).filter((row) => row.user_id === user.id).map((row) => {
     let status: WeeklyRecapStatus["status"] = "pending";
     if (row.log_status === "completed") status = "completed";
     else if (row.log_status === "absence_checkin") status = "absence_checkin";

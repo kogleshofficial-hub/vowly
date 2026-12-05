@@ -123,20 +123,13 @@ export async function AuthenticatedApp({ children }: Props) {
     const [profileResult, membershipResult, leaderboardResult, proofCountResult] =
       await Promise.all([
         db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-        db
-          .from("squad_members")
-          .select("id,squad_id,daily_deadline_hour,joined_at,scheduled_days,scheduled_days_effective_on,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever")
-          .eq("user_id", user.id)
-          .eq("status", "active")
-          .order("joined_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        db.rpc("get_my_squad_commitment_settings"),
         db.rpc("get_global_leaderboard"),
         db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
 
     profileRow = profileResult.data as VowlyProfile | null;
-    membershipRow = membershipResult.data as MembershipSummary | null;
+    membershipRow = ((membershipResult.data ?? []) as MembershipSummary[])[0] ?? null;
     leaderboardRows = (leaderboardResult.data ?? []) as LeaderboardEntry[];
     totalVowsCompleted = membershipRow?.total_vows_completed ?? proofCountResult.count ?? 0;
     bestStreakEver = Math.max(

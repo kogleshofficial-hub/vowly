@@ -9,14 +9,12 @@ import {
   Clock3,
   Compass,
   Copy,
-  Flame,
   LockKeyhole,
   Pause,
   Play,
   RotateCcw,
   ShieldCheck,
   Users,
-  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TactileLink } from "@/components/ui/TactileButton";

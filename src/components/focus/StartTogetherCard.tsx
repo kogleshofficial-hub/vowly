@@ -21,7 +21,6 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   const [sessions, setSessions] = useState<Session[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [peerProfiles, setPeerProfiles] = useState<Record<string, PeerProfile>>({});
-  const [finishedSession, setFinishedSession] = useState<Session | null>(null);
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState(habitTitle || "20-minute focus session");
   const [duration, setDuration] = useState(20);
@@ -32,7 +31,13 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
 
   const load = useCallback(async () => {
     const db = createClient();
-    const { data } = await db.from("focus_sessions").select("*").eq("status", "active").gt("ends_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(30);
+    const recentCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { data } = await db.from("focus_sessions")
+      .select("*")
+      .in("status", ["active", "completed"])
+      .gte("ends_at", recentCutoff)
+      .order("starts_at", { ascending: false })
+      .limit(30);
     const visible = ((data ?? []) as Session[]).filter((session) => session.room_scope === "open_community" || (squadId && session.squad_id === squadId));
     setSessions(visible);
     const ids = visible.map((session) => session.id);
@@ -77,11 +82,10 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   }, [load, squadId]);
 
   const mine = participants.find((participant) => participant.user_id === userId && !participant.left_at);
-  const activeSession = useMemo(() => {
-    const current = sessions.find((session) => session.id === mine?.session_id) ?? sessions[0] ?? null;
-    if (current) return finishedSession?.id === current.id ? { ...current, status: "completed" as const } : current;
-    return finishedSession;
-  }, [sessions, mine?.session_id, finishedSession]);
+  const activeSession = useMemo(
+    () => sessions.find((session) => session.id === mine?.session_id) ?? sessions[0] ?? null,
+    [sessions, mine?.session_id],
+  );
   const roster = activeSession ? participants.filter((participant) => participant.session_id === activeSession.id && !participant.left_at) : [];
   const remaining = activeSession && mounted ? Math.max(0, Math.ceil((Date.parse(activeSession.ends_at) - now) / 1000)) : 0;
   const timer = String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
@@ -91,25 +95,23 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
       : peerProfiles[activeSession.host_id]?.name ?? "A VOWLY member"
     : "";
 
+  const completionSessionId = activeSession?.id ?? null;
+  const completionHostId = activeSession?.host_id ?? null;
+  const completionStatus = activeSession?.status ?? null;
   useEffect(() => {
-    if (!mounted || !activeSession || activeSession.status !== "active" || remaining > 0) return;
-    setFinishedSession({ ...activeSession, status: "completed" });
-    if (activeSession.host_id !== userId) return;
-    void (async () => {
-      const { error: updateError } = await createClient()
-        .from("focus_sessions")
-        .update({ status: "completed" })
-        .eq("id", activeSession.id)
-        .eq("host_id", userId)
-        .eq("status", "active");
-      if (updateError) setError(updateError.message);
-    })();
-  }, [mounted, activeSession?.id, activeSession?.status, remaining, userId]);
+    if (!mounted || !completionSessionId || completionStatus !== "active" || remaining > 0 || completionHostId !== userId) return;
+    void createClient()
+      .from("focus_sessions")
+      .update({ status: "completed" })
+      .eq("id", completionSessionId)
+      .eq("host_id", userId)
+      .eq("status", "active");
+  }, [mounted, completionSessionId, completionStatus, remaining, completionHostId, userId]);
+  const sessionComplete = Boolean(activeSession && (activeSession.status === "completed" || (mounted && remaining === 0)));
 
   async function start() {
     if (busy || !activity.trim()) return;
     setBusy(true); setError("");
-    setFinishedSession(null);
     const db = createClient();
     const { data: { user } } = await db.auth.getUser();
     if (!user) { setError("Sign in again to start a session."); setBusy(false); return; }
@@ -187,8 +189,9 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
             <span className="truncate">{name} · {person.personal_goal || (person.user_id === activeSession.host_id ? "Hosting" : "Joined")}</span>
           </span>;
         })}</div>
-        {roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">{activeSession.room_scope === "squad" ? "In deep focus. Your squad can join while this session is active." : "In deep focus. VOWLY members can join while this session is active."}</p>}
-        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine || activeSession.status === "completed"} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mounted && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="tactile-button rounded-lg px-3 py-2 text-[10px] font-extrabold"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today&apos;s Vow Now</button>}{remaining === 0 && mounted && alreadyCheckedIn && <span className="text-[10px] font-semibold text-[#166534]">Session complete · Vow checked in</span>}</div>
+        {sessionComplete && <p className="mt-3 text-[10px] font-semibold text-[#166534]">Session complete. Thanks for starting together.</p>}
+        {!sessionComplete && roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">{activeSession.room_scope === "squad" ? "In deep focus. Your squad can join while this session is active." : "In deep focus. VOWLY members can join while this session is active."}</p>}
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine || sessionComplete} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{sessionComplete && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="tactile-button rounded-lg px-3 py-2 text-[10px] font-extrabold"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today&apos;s Vow Now</button>}{sessionComplete && mine && alreadyCheckedIn && <span className="text-[10px] font-semibold text-[#166534]">Vow checked in</span>}</div>
       </div>}
       {!activeSession && !open && sessions.length > 0 && <div className="mt-3 space-y-2">{sessions.slice(0,2).map((session) => <div key={session.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF9F6] p-3"><div className="min-w-0"><p className="truncate text-[10px] font-bold">{session.activity_title}</p><p className="text-[9px] text-[#7E8591]">{session.duration_minutes}m · {session.room_scope === "squad" ? "Squad" : "Community"} session</p></div><button type="button" onClick={() => void join(session.id)} disabled={busy} className="rounded-lg border border-[#D95D39]/25 bg-white px-3 py-2 text-[9px] font-bold text-[#A84123]">Join Session</button></div>)}</div>}
       {error && <p role="alert" className="mt-2 text-[9px] text-red-700">{error}</p>}

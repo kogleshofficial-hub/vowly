@@ -91,7 +91,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
           user_id: userId,
           buddy_id: candidate.user_id,
           week_start_date: weekStartDate,
-          pairing_mode: previous?.pairing_mode ?? "keep",
+          pairing_mode: previous?.pairing_mode ?? "auto_rotate",
         }, { onConflict: "squad_id,user_id,week_start_date" })
           .select("id,buddy_id,pairing_mode")
           .single();
@@ -102,10 +102,14 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
     setPairing(selected);
     const buddyId = selected?.buddy_id;
     if (buddyId) {
-      const [{ data: peer }, { data: proof }, { data: yesterdayStatuses }, { data: sentRows }] = await Promise.all([
+      const [{ data: peer }, { data: proof }, { data: yesterdayBuddyStatus }, { data: sentRows }] = await Promise.all([
         db.from("squad_peer_profiles").select("user_id,username,display_name,avatar_url").eq("user_id", buddyId).maybeSingle(),
         db.from("daily_proofs").select("created_at").eq("squad_id", squadId).eq("user_id", buddyId).eq("proof_date", today).maybeSingle(),
-        db.rpc("get_squad_commitment_status", { p_squad_id: squadId, p_log_date: previousDay }),
+        db.rpc("get_weekly_buddy_missed_status", {
+          p_squad_id: squadId,
+          p_buddy_id: buddyId,
+          p_missed_date: previousDay,
+        }),
         db.from("buddy_pings").select("id").eq("squad_id", squadId).eq("sender_id", userId)
           .eq("recipient_id", buddyId).eq("missed_date", previousDay).limit(1),
       ]);
@@ -113,9 +117,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       setBuddyHabit(roster.find((member) => member.user_id === buddyId)?.habit_title ?? "Daily habit");
       setCheckedIn(Boolean(proof));
       setCheckedAt(proof?.created_at ?? null);
-      const buddyStatus = ((yesterdayStatuses ?? []) as { user_id: string; status_code: string }[])
-        .find((row) => row.user_id === buddyId)?.status_code;
-      setBuddyMissedYesterday(buddyStatus === "missed");
+      setBuddyMissedYesterday(Boolean(yesterdayBuddyStatus) && !proof);
       setMissedDate(previousDay);
       setPingSent(Boolean(sentRows?.length));
     } else {
@@ -255,8 +257,12 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
       {!pairing && members.length <= 1 && (
         <p className="mt-2 text-[10px] text-zinc-500">Invite one more squadmate to unlock weekly buddy pairing.</p>
       )}
-      {!pairing && members.length > 1 && members.length % 2 === 1 && (
-        <p className="mt-2 text-[10px] text-zinc-500">Your squad has an odd number of active members. No one is assigned a duplicate buddy. You can choose someone manually or invite one more person.</p>
+      {!pairing && members.length > 1 && (
+        <p className="mt-2 text-[10px] text-zinc-500">
+          {members.length % 2 === 1
+            ? "Your squad has an odd number of active members. No one is assigned a duplicate buddy. You can choose someone manually or invite one more person."
+            : "A one-to-one buddy is not available for you this week. Choose someone else or invite another squadmate."}
+        </p>
       )}
     </div>
   );

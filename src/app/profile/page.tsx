@@ -12,6 +12,7 @@ type ProofRow = {
   image_url: string;
   proof_date: string;
   xp_earned: number;
+  squad_id: string;
 };
 
 function dateKey(date: Date, timeZone: string): string {
@@ -66,7 +67,7 @@ export default async function ProfilePage() {
     db.from("profiles").select("*").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-    db.from("daily_proofs").select("id,image_url,proof_date,xp_earned").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
+    db.from("daily_proofs").select("id,image_url,proof_date,xp_earned,squad_id").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
     db.from("user_milestones").select("milestone_key,unlocked_at").eq("user_id", user.id).order("unlocked_at", { ascending: true }),
     db.from("squad_members")
       .select("id,squad_id,scheduled_days,scheduled_days_effective_on,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
@@ -106,7 +107,7 @@ export default async function ProfilePage() {
     commitmentLogs = (logResult.data ?? []) as { log_date: string; log_status: string }[];
     scheduleHistory = (scheduleResult.data ?? []) as { effective_from: string; scheduled_days: string[] }[];
   }
-  const proofDates = new Set(proofs.filter((proof) => membership && proof.proof_date && logsByDate.has(proof.proof_date)).map((proof) => proof.proof_date));
+  const proofDates = new Set(proofs.filter((proof) => membership && proof.squad_id === membership.squad_id).map((proof) => proof.proof_date));
   const logsByDate = new Map(commitmentLogs.map((log) => [log.log_date, log.log_status]));
   const defaultDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const joinedDate = membership ? dateKey(new Date(membership.joined_at), timeZone) : null;

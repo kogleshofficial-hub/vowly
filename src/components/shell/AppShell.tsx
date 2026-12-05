@@ -662,6 +662,7 @@ export function AppShell({
         <VowlyLogo size="sm" />
         <div className="flex items-center gap-2">
           <Link href="/profile" aria-label="Open profile"><UserAvatar currentUser size={30} /></Link>
+          <Link href="/settings" aria-label="Open settings" className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600"><Settings size={15} /></Link>
           <span className="rounded-full border border-amber/20 bg-amber/[0.07] px-2.5 py-1.5 text-[10px] font-bold text-amber">
             <Flame size={11} className="mr-1 inline" />{liveUser.currentStreak}d
           </span>

@@ -427,7 +427,7 @@ export default function VerifyPage() {
       )}
 
       {mode === "camera" && (
-        <div className="relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] border border-white/[0.09] bg-zinc-950 shadow-card-float">
+        <div className="hardware-module relative mt-5 aspect-[4/5] w-full overflow-hidden rounded-[26px] shadow-card-float">
         {result ? (
           <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(163,230,53,.16),transparent_45%),#09090B] p-7 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full border border-lime/25 bg-lime/10 text-lime"><CheckCircle2 size={34} /></span>

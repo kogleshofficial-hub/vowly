@@ -58,6 +58,38 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
     setMembers(namedRoster);
 
     let selected = currentPair as Pairing | null;
+    if (selected && !namedRoster.some((member) => member.user_id === selected?.buddy_id)) {
+      selected = null;
+    }
+    if (selected) {
+      const { data: reciprocal } = await db.from("squad_buddies")
+        .select("id")
+        .eq("squad_id", squadId)
+        .eq("user_id", selected.buddy_id)
+        .eq("buddy_id", userId)
+        .eq("week_start_date", weekStartDate)
+        .maybeSingle();
+      if (!reciprocal) {
+        const { error: repairError } = await db.rpc("set_weekly_buddy_pair", {
+          p_squad_id: squadId,
+          p_buddy_id: selected.buddy_id,
+          p_week_start_date: weekStartDate,
+          p_pairing_mode: selected.pairing_mode,
+        });
+        if (repairError) {
+          setError(repairError.message);
+          selected = null;
+        } else {
+          const { data: repaired } = await db.from("squad_buddies")
+            .select("id,buddy_id,pairing_mode")
+            .eq("squad_id", squadId)
+            .eq("user_id", userId)
+            .eq("week_start_date", weekStartDate)
+            .maybeSingle();
+          selected = repaired as Pairing | null;
+        }
+      }
+    }
     if (!selected && namedRoster.length > 1) {
       const ordered = [...namedRoster].sort((a, b) => a.user_id.localeCompare(b.user_id));
       const ownIndex = ordered.findIndex((member) => member.user_id === userId);

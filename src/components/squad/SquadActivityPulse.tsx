@@ -73,7 +73,7 @@ export function SquadActivityPulse({
   }, [router, squadId]);
 
   return (
-    <section className="rounded-[20px] border border-[#111315]/[0.08] bg-white p-4 text-[#111315]">
+    <section className="mb-4 border-b border-[#111315]/[0.08] pb-4 text-[#111315]">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Activity size={16} strokeWidth={1.75} className="text-[#D95D39]" />

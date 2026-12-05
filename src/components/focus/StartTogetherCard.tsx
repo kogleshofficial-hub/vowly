@@ -107,15 +107,20 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   }, [squadId]);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
     let active = true;
     let channel: RealtimeChannel | null = null;
-    setNow(Date.now());
-    void load();
+    const initialFrame = window.requestAnimationFrame(() => {
+      if (active) {
+        setNow(Date.now());
+        void load();
+      }
+    });
     const tick = window.setInterval(() => {
       if (active) setNow(Date.now());
     }, 1000);
@@ -132,6 +137,7 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
     }
     return () => {
       active = false;
+      window.cancelAnimationFrame(initialFrame);
       window.clearInterval(tick);
       if (channel) void db.removeChannel(channel);
     };

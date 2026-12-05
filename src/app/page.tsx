@@ -94,8 +94,11 @@ export default function Home() {
         hour12: false,
       }).format(new Date()));
     };
-    setMounted(true);
-    updateClock();
+    const frame = window.requestAnimationFrame(() => {
+      if (!active) return;
+      setMounted(true);
+      updateClock();
+    });
     const interval = window.setInterval(updateClock, 1000);
     const db = createClient();
     void db.auth.getUser().then(({ data }) => {
@@ -106,6 +109,7 @@ export default function Home() {
     });
     return () => {
       active = false;
+      window.cancelAnimationFrame(frame);
       window.clearInterval(interval);
       data.subscription.unsubscribe();
     };

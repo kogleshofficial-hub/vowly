@@ -273,7 +273,7 @@ export default function AuthPage() {
               type="button"
               onClick={() => void google()}
               disabled={busy}
-              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#111315]/[0.12] bg-white text-sm font-semibold transition hover:border-[#D95D39]/35 disabled:opacity-55"
+              className="tactile-button mt-5 flex min-h-12 w-full rounded-xl px-4 text-sm font-semibold disabled:opacity-55"
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#111315]/[0.12] text-[11px] font-bold">G</span>
               Continue with Google

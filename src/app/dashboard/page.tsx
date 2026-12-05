@@ -13,6 +13,7 @@ import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
+import { WeeklyRecapDrawer, type WeeklyRecapStatus } from "@/components/squad/WeeklyRecapDrawer";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -323,6 +324,41 @@ export default async function DashboardPage({
     user_id: string;
     status_code: string;
   }[]).some((row) => row.user_id === user.id && row.status_code === "paused");
+
+  const { data: weeklyCommitmentStatusRows } = squad
+    ? await db.rpc("get_squad_commitment_statuses", {
+        p_squad_id: squad.id,
+        p_start_date: weekStartKey,
+        p_end_date: today,
+      })
+    : { data: [] as { user_id: string; log_date: string; log_status: string; status_label: string }[] };
+  const weeklyRecapStatuses: WeeklyRecapStatus[] = ((weeklyCommitmentStatusRows ?? []) as {
+    user_id: string;
+    log_date: string;
+    log_status: string;
+    status_label: string;
+  }[]).map((row) => {
+    let status: WeeklyRecapStatus["status"] = "pending";
+    if (row.log_status === "completed") status = "completed";
+    else if (row.log_status === "absence_checkin") status = "absence_checkin";
+    else if (row.log_status === "missed") status = "missed";
+    else if (row.log_status === "paused") status = row.status_label === "REST DAY" ? "scheduled_rest" : "paused";
+    return { userId: row.user_id, date: row.log_date, status };
+  });
+  const weeklyRecapDays = Array.from({ length: 7 }, (_, index) => {
+    const date = addDaysToDateKey(weekStartKey, index);
+    const label = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" })
+      .format(new Date(date + "T12:00:00.000Z"));
+    return { date, label };
+  });
+  const weeklyRecapMembers = members.map((member) => {
+    const peer = peerMap.get(member.user_id);
+    return {
+      userId: member.user_id,
+      name: peer?.display_name || peer?.username || "Squad member",
+    };
+  });
+  const comebackCount = (weeklyProofRows ?? []).filter((proof) => proof.is_comeback).length;
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -370,6 +406,15 @@ export default async function DashboardPage({
           <p className="mt-1 text-[11px] text-zinc-500">{squad ? squad.duration_days + "-day squad · " + members.length + "/4 members · " + (squad.mission_tag || "Consistency") : "Build a steady routine with people beside you."}</p>
         </div>
         <div className="flex items-center gap-2">
+          {squad && (
+            <WeeklyRecapDrawer
+              squadName={squad.name}
+              days={weeklyRecapDays}
+              members={weeklyRecapMembers}
+              statuses={weeklyRecapStatuses}
+              comebackCount={comebackCount}
+            />
+          )}
           <SignOutButton />
         </div>
       </header>

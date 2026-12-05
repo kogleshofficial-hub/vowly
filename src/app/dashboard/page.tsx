@@ -13,7 +13,6 @@ import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
-import { SquadCommitmentStatusPills } from "@/components/commitment/SquadCommitmentStatusPills";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -314,31 +313,16 @@ export default async function DashboardPage({
 
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
-  const { data: rawCommitmentStatuses } = squad
-    ? await db.rpc("get_squad_commitment_statuses", {
+  const { data: ownCommitmentStatuses } = squad
+    ? await db.rpc("get_squad_commitment_status", {
         p_squad_id: squad.id,
-        p_start_date: today,
-        p_end_date: today,
+        p_log_date: today,
       })
-    : { data: [] as { user_id: string; log_date: string; log_status: string; status_label: string }[] };
-  const safeSquadStatusLabels = new Set(["CHECKED IN", "BACK TOMORROW", "REST DAY", "PAUSED"]);
-  const squadCommitmentStatuses = ((rawCommitmentStatuses ?? []) as {
+    : { data: [] as { user_id: string; status_code: string }[] };
+  const myCommitmentIsPaused = ((ownCommitmentStatuses ?? []) as {
     user_id: string;
-    log_date: string;
-    log_status: string;
-    status_label: string;
-  }[]).flatMap((row) => {
-    if (!safeSquadStatusLabels.has(row.status_label)) return [];
-    const peer = peerMap.get(row.user_id);
-    return [{
-      userId: row.user_id,
-      displayName: peer?.display_name || peer?.username || "Squad member",
-      statusLabel: row.status_label,
-    }];
-  });
-  const myCommitmentIsPaused = squadCommitmentStatuses.some(
-    (row) => row.userId === user.id && row.statusLabel === "PAUSED",
-  );
+    status_code: string;
+  }[]).some((row) => row.user_id === user.id && row.status_code === "paused");
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -426,7 +410,6 @@ export default async function DashboardPage({
         </div>
         {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} isPaused={Boolean(myCommitmentIsPaused)} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
-        {squad && <SquadCommitmentStatusPills statuses={squadCommitmentStatuses} />}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />

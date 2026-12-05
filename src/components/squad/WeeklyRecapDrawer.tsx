@@ -125,7 +125,7 @@ export function WeeklyRecapDrawer({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="rounded-xl border border-white/[0.07] bg-[#141418] p-3">
                   <p className="font-mono text-xl font-bold tabular-nums text-[#BEF264]">{completedCount}</p>
                   <p className="mt-1 text-[9px] text-zinc-500">Completed</p>
@@ -133,6 +133,10 @@ export function WeeklyRecapDrawer({
                 <div className="rounded-xl border border-white/[0.07] bg-[#141418] p-3">
                   <p className="font-mono text-xl font-bold tabular-nums text-[#38BDF8]">{absenceCount}</p>
                   <p className="mt-1 text-[9px] text-zinc-500">Absence check-ins</p>
+                </div>
+                <div className="rounded-xl border border-white/[0.07] bg-[#141418] p-3">
+                  <p className="font-mono text-xl font-bold tabular-nums text-zinc-300">{missedCount}</p>
+                  <p className="mt-1 text-[9px] text-zinc-500">Missed days</p>
                 </div>
                 <div className="rounded-xl border border-white/[0.07] bg-[#141418] p-3">
                   <p className="font-mono text-xl font-bold tabular-nums text-zinc-300">{comebackCount}</p>

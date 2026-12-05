@@ -205,7 +205,7 @@ export default async function DashboardPage({
   const [{ data: profileData }, { data: preferences }, { data: membership }] = await Promise.all([
     db.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     db.from("profile_preferences").select("show_deadline_countdown,reminders_enabled,display_name,primary_habit,timezone,reminder_time,profile_visibility").eq("user_id", user.id).maybeSingle(),
-    db.from("squad_members").select("squad_id,role,daily_deadline_hour").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
+    db.from("squad_members").select("squad_id,role").eq("user_id", user.id).eq("status", "active").limit(1).maybeSingle(),
   ]);
 
   const metadata = user.user_metadata ?? {};

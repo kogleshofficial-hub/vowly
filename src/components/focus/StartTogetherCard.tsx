@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Focus, Users, X } from "lucide-react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Session = {
@@ -12,15 +11,17 @@ type Session = {
   starts_at: string; ends_at: string; status: "active" | "completed";
 };
 type Participant = { id: string; session_id: string; user_id: string; personal_goal: string | null; left_at: string | null };
+type PeerProfile = { name: string; avatarUrl: string | null };
 
 export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedIn }: {
   squadId: string | null; userId: string; habitTitle: string; alreadyCheckedIn: boolean;
 }) {
-  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState(0);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [peerProfiles, setPeerProfiles] = useState<Record<string, PeerProfile>>({});
+  const [finishedSession, setFinishedSession] = useState<Session | null>(null);
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState(habitTitle || "20-minute focus session");
   const [duration, setDuration] = useState(20);
@@ -35,10 +36,31 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
     const visible = ((data ?? []) as Session[]).filter((session) => session.room_scope === "open_community" || (squadId && session.squad_id === squadId));
     setSessions(visible);
     const ids = visible.map((session) => session.id);
+    let rosterRows: Participant[] = [];
     if (ids.length) {
       const { data: roster } = await db.from("focus_session_participants").select("id,session_id,user_id,personal_goal,left_at").in("session_id", ids);
-      setParticipants((roster ?? []) as Participant[]);
-    } else setParticipants([]);
+      rosterRows = (roster ?? []) as Participant[];
+      setParticipants(rosterRows);
+    } else {
+      setParticipants([]);
+    }
+
+    const profileIds = [...new Set([...visible.map((session) => session.host_id), ...rosterRows.map((person) => person.user_id)])];
+    if (squadId && profileIds.length) {
+      const { data: peers } = await db.from("squad_peer_profiles")
+        .select("user_id,username,display_name,avatar_url")
+        .in("user_id", profileIds);
+      const mapped: Record<string, PeerProfile> = {};
+      for (const peer of peers ?? []) {
+        mapped[peer.user_id] = {
+          name: peer.display_name || peer.username || "VOWLY member",
+          avatarUrl: peer.avatar_url,
+        };
+      }
+      setPeerProfiles(mapped);
+    } else {
+      setPeerProfiles({});
+    }
   }, [squadId]);
 
   useEffect(() => {
@@ -55,14 +77,39 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
   }, [load, squadId]);
 
   const mine = participants.find((participant) => participant.user_id === userId && !participant.left_at);
-  const activeSession = useMemo(() => sessions.find((session) => session.id === mine?.session_id) ?? sessions[0] ?? null, [sessions, mine?.session_id]);
+  const activeSession = useMemo(() => {
+    const current = sessions.find((session) => session.id === mine?.session_id) ?? sessions[0] ?? null;
+    if (current) return finishedSession?.id === current.id ? { ...current, status: "completed" as const } : current;
+    return finishedSession;
+  }, [sessions, mine?.session_id, finishedSession]);
   const roster = activeSession ? participants.filter((participant) => participant.session_id === activeSession.id && !participant.left_at) : [];
   const remaining = activeSession && mounted ? Math.max(0, Math.ceil((Date.parse(activeSession.ends_at) - now) / 1000)) : 0;
   const timer = String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
+  const hostName = activeSession
+    ? activeSession.host_id === userId
+      ? "You"
+      : peerProfiles[activeSession.host_id]?.name ?? "A VOWLY member"
+    : "";
+
+  useEffect(() => {
+    if (!mounted || !activeSession || activeSession.status !== "active" || remaining > 0) return;
+    setFinishedSession({ ...activeSession, status: "completed" });
+    if (activeSession.host_id !== userId) return;
+    void (async () => {
+      const { error: updateError } = await createClient()
+        .from("focus_sessions")
+        .update({ status: "completed" })
+        .eq("id", activeSession.id)
+        .eq("host_id", userId)
+        .eq("status", "active");
+      if (updateError) setError(updateError.message);
+    })();
+  }, [mounted, activeSession?.id, activeSession?.status, remaining, userId]);
 
   async function start() {
     if (busy || !activity.trim()) return;
     setBusy(true); setError("");
+    setFinishedSession(null);
     const db = createClient();
     const { data: { user } } = await db.auth.getUser();
     if (!user) { setError("Sign in again to start a session."); setBusy(false); return; }
@@ -101,7 +148,6 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
 
   async function sealVow() {
     window.dispatchEvent(new Event("vowly:open-checkin"));
-    router.refresh();
   }
 
   return (
@@ -129,11 +175,20 @@ export function StartTogetherCard({ squadId, userId, habitTitle, alreadyCheckedI
       </div>}
       {activeSession && <div className="mt-4 rounded-xl bg-[#FAF9F6] p-3">
         <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold tracking-wider text-[#A84123]">LIVE FOCUS · {activeSession.room_scope === "squad" ? "SQUAD" : "COMMUNITY"}</p><p className="mt-1 text-sm font-bold">{activeSession.activity_title}</p></div><span className="font-mono text-2xl font-bold tabular-nums">{timer}</span></div>
-        {!mine && <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#D95D39]/15 bg-white p-2.5"><p className="text-[10px] text-[#525866]">A member is starting a {activeSession.duration_minutes}-minute focus session. Want to join?</p><button type="button" onClick={() => void join(activeSession.id)} disabled={busy} className="shrink-0 rounded-lg bg-[#D95D39] px-3 py-2 text-[9px] font-bold text-white">Join Session</button></div>}
+        {!mine && activeSession.status === "active" && remaining > 0 && <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#D95D39]/15 bg-white p-2.5"><p className="text-[10px] text-[#525866]">{hostName} is starting a {activeSession.duration_minutes}-minute focus session ({activeSession.activity_title}). Want to join?</p><button type="button" onClick={() => void join(activeSession.id)} disabled={busy} className="shrink-0 rounded-lg bg-[#D95D39] px-3 py-2 text-[9px] font-bold text-white">Join Session</button></div>}
         <div className="mt-3 flex items-center gap-2"><Users size={13} className="text-[#7E8591]" /><span className="text-[10px] text-[#525866]">{roster.length} focused</span></div>
-        <div className="mt-2 flex flex-wrap gap-2">{roster.map((person) => <span key={person.id} className="inline-flex items-center gap-1.5 rounded-full border border-[#111315]/10 bg-white px-2 py-1 text-[9px] text-[#525866]"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EAE7E0] text-[8px] font-extrabold text-[#525866]">{person.user_id === userId ? "Y" : "V"}</span><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{person.user_id === userId ? "You" : "Member"}{person.personal_goal ? " · " + person.personal_goal : ""}</span>)}</div>
-        {roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">Solo focus counts. Others can join while this session is active.</p>}
-        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="tactile-button rounded-lg px-3 py-2 text-[10px] font-extrabold"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today&apos;s Vow Now</button>}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{roster.map((person) => {
+          const peer = peerProfiles[person.user_id];
+          const name = person.user_id === userId ? "You" : peer?.name ?? "VOWLY member";
+          const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+          return <span key={person.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#111315]/10 bg-white px-2 py-1 text-[9px] text-[#525866]">
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EAE7E0] text-[8px] font-extrabold text-[#525866]" style={peer?.avatarUrl ? { backgroundImage: `url("${peer.avatarUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>{peer?.avatarUrl ? <span className="sr-only">{initials}</span> : initials}</span>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 signal-pulse" />
+            <span className="truncate">{name} · {person.personal_goal || (person.user_id === activeSession.host_id ? "Hosting" : "Joined")}</span>
+          </span>;
+        })}</div>
+        {roster.length <= 1 && <p className="mt-3 text-[10px] text-[#626A75]">{activeSession.room_scope === "squad" ? "In deep focus. Your squad can join while this session is active." : "In deep focus. VOWLY members can join while this session is active."}</p>}
+        <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => void leave()} disabled={busy || !mine || activeSession.status === "completed"} className="flex items-center gap-1 text-[10px] font-semibold text-[#7E8591]"><X size={12} /> Leave Quietly</button>{remaining === 0 && mounted && mine && !alreadyCheckedIn && <button type="button" onClick={() => void sealVow()} className="tactile-button rounded-lg px-3 py-2 text-[10px] font-extrabold"><CheckCircle2 size={12} className="mr-1 inline" />Seal Today&apos;s Vow Now</button>}{remaining === 0 && mounted && alreadyCheckedIn && <span className="text-[10px] font-semibold text-[#166534]">Session complete · Vow checked in</span>}</div>
       </div>}
       {!activeSession && !open && sessions.length > 0 && <div className="mt-3 space-y-2">{sessions.slice(0,2).map((session) => <div key={session.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF9F6] p-3"><div className="min-w-0"><p className="truncate text-[10px] font-bold">{session.activity_title}</p><p className="text-[9px] text-[#7E8591]">{session.duration_minutes}m · {session.room_scope === "squad" ? "Squad" : "Community"} session</p></div><button type="button" onClick={() => void join(session.id)} disabled={busy} className="rounded-lg border border-[#D95D39]/25 bg-white px-3 py-2 text-[9px] font-bold text-[#A84123]">Join Session</button></div>)}</div>}
       {error && <p role="alert" className="mt-2 text-[9px] text-red-700">{error}</p>}

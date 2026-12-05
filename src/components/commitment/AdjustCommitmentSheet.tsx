@@ -12,17 +12,7 @@ function nextDateKey(value: string): string {
   return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 }
 
-export function AdjustCommitmentSheet({
-  squadId,
-  initialHabitTitle,
-  initialScheduledDays,
-  isPaused,
-  pauseResumeDate,
-  totalVowsCompleted,
-  bestStreakEver,
-  today,
-  showPausedBanner = false,
-}: {
+type AdjustCommitmentSheetProps = {
   squadId: string;
   initialHabitTitle: string;
   initialScheduledDays: string[];
@@ -32,7 +22,31 @@ export function AdjustCommitmentSheet({
   bestStreakEver: number;
   today: string;
   showPausedBanner?: boolean;
-}) {
+};
+
+export function AdjustCommitmentSheet(props: AdjustCommitmentSheetProps) {
+  const resetKey = [
+    props.squadId,
+    props.initialHabitTitle,
+    props.initialScheduledDays.join(","),
+    props.isPaused ? "paused" : "active",
+    props.pauseResumeDate ?? "",
+  ].join(":");
+
+  return <AdjustCommitmentSheetContent key={resetKey} {...props} />;
+}
+
+function AdjustCommitmentSheetContent({
+  squadId,
+  initialHabitTitle,
+  initialScheduledDays,
+  isPaused,
+  pauseResumeDate,
+  totalVowsCompleted,
+  bestStreakEver,
+  today,
+  showPausedBanner = false,
+}: AdjustCommitmentSheetProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [habitTitle, setHabitTitle] = useState(initialHabitTitle);
@@ -44,13 +58,6 @@ export function AdjustCommitmentSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    setHabitTitle(initialHabitTitle);
-    setScheduledDays(initialScheduledDays.length > 0 ? initialScheduledDays : [...DAYS]);
-    setPaused(isPaused);
-    setResumeDate(pauseResumeDate ?? "");
-  }, [initialHabitTitle, initialScheduledDays, isPaused, pauseResumeDate]);
 
   useEffect(() => {
     if (!message) return;

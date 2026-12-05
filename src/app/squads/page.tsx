@@ -57,7 +57,7 @@ export default async function SquadsPage() {
 
   const [{ data: membership }, { data: openRows, error: openError }] = await Promise.all([
     db.from("squad_members")
-      .select("squad_id,habit_title,daily_deadline_hour,role")
+      .select("squad_id,habit_title,role")
       .eq("user_id", user.id)
       .eq("status", "active")
       .maybeSingle(),

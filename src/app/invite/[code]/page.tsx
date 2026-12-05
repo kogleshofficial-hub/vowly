@@ -160,7 +160,7 @@ export default async function ResilienceInvitePage({
             </p>
           </div>
         </section>
-        <p className="mt-5 text-center text-[10px] text-[#868C98]">VOWLY · Keep the promise. Together.</p>
+        <footer className="architectural-footer mt-5">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</footer>
       </div>
     </main>
   );

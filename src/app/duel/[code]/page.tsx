@@ -144,7 +144,7 @@ export default async function DuelInvitePage({
             <p className="mt-4 text-center text-[10px] leading-5 text-zinc-600">Your private proof photos remain inside your squad.</p>
           </div>
         </section>
-        <p className="mt-6 text-center text-[10px] text-zinc-600">© 2026 VOWLY · Prove Your Word</p>
+        <footer className="architectural-footer mt-6">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</footer>
       </div>
     </main>
   );

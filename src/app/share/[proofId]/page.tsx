@@ -69,7 +69,7 @@ export default async function SharePage({
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center border-x border-zinc-800/80 bg-ink p-5">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center border-x border-zinc-200/80 bg-canvas p-5">
       <article className="dark-hardware relative flex aspect-[9/16] w-full flex-col justify-between overflow-hidden rounded-[2rem] border border-zinc-700 bg-[radial-gradient(ellipse_at_50%_38%,rgba(16,185,129,.15),transparent_55%),#121215] p-7">
         <div>
           <p className="text-sm font-black tracking-[.3em]">VOWLY<span className="text-lime">.</span></p>
@@ -83,7 +83,7 @@ export default async function SharePage({
             <div className="text-right"><p className="text-xs text-zinc-500">XP EARNED</p><p className="mt-1 text-3xl font-black text-lime">+{card.xpEarned}</p></div>
           </div>
           <div className="border-t border-zinc-700 pt-5"><p className="text-lg font-bold">{card.username}</p><p className="mt-1 text-xs text-zinc-500">{card.rankTier} · {card.proofDate}</p></div>
-          <p className="mt-8 text-center text-[10px] font-bold tracking-[.22em] text-zinc-600">© 2026 VOWLY · Prove Your Word</p>
+          <p className="mt-8 text-center text-[8px] font-semibold leading-5 tracking-normal text-zinc-500">© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</p>
         </div>
       </article>
       <ShareCardActions card={card} />

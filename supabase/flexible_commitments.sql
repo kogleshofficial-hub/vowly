@@ -797,3 +797,20 @@ revoke all on function public.get_my_squad_commitment_settings(uuid) from public
 grant execute on function public.get_my_squad_commitment_settings(uuid) to authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+revoke select on table public.squad_members from public, anon, authenticated;
+grant select (
+  id,
+  squad_id,
+  user_id,
+  habit_title,
+  status,
+  role,
+  agreed_to_pact,
+  agreed_at,
+  joined_at,
+  total_vows_completed,
+  best_streak_ever
+) on table public.squad_members to authenticated;
+
+NOTIFY pgrst, 'reload schema';

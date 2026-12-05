@@ -326,6 +326,7 @@ export default async function DashboardPage({
         statusCode: row.status_code,
       };
     });
+  const myCommitmentIsPaused = commitmentStatuses.find((item) => item.userId === user.id)?.statusCode === "paused";
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -394,7 +395,7 @@ export default async function DashboardPage({
               <Bell size={15} strokeWidth={1.75} />
             </Link>
             <span className="rounded-full bg-[#DCFCE7] px-2.5 py-1.5 text-[9px] font-bold text-[#15803D]">
-              {mineToday ? "CHECKED IN" : myMembership?.is_paused ? "PAUSED" : "READY WHEN YOU ARE"}
+              {mineToday ? "CHECKED IN" : myCommitmentIsPaused ? "PAUSED" : "READY WHEN YOU ARE"}
             </span>
             {squad && myMembership && (
               <AdjustCommitmentSheet
@@ -411,7 +412,7 @@ export default async function DashboardPage({
             )}
           </div>
         </div>
-        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} isPaused={Boolean(myMembership?.is_paused)} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
+        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} isPaused={Boolean(myCommitmentIsPaused)} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
         {squad && <SquadCommitmentStatusPills statuses={commitmentStatuses} />}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>

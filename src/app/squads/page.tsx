@@ -5,7 +5,6 @@ import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteConversionCard } from "@/components/squad/InviteConversionCard";
 import { SquadPactCard } from "@/components/squad/SquadPactCard";
-import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { WeeklySquadRecap } from "@/components/squad/WeeklySquadRecap";
 import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
 import { updateSquadMissionTagAction } from "@/app/actions";
@@ -156,13 +155,8 @@ export default async function SquadsPage() {
                       {member.agreed_to_pact && <span className="mt-1 inline-flex items-center rounded-full bg-[#E9F4E8] px-2 py-0.5 text-[8px] font-bold text-[#277448]">✓ Committed</span>}
                     </div>
                     <div className="text-right">
-                      <span className={checkedIn ? "text-[9px] font-bold text-lime" : "text-[9px] font-bold text-amber"}>
-                        {checkedIn ? "CHECKED IN" : "PENDING"}
-                      </span>
-                      {!checkedIn && member.user_id !== user.id && (
-                        <div className="mt-2">
-                          <SupportiveNoteButtons squadId={squad.id} recipientId={member.user_id} />
-                        </div>
+                      {checkedIn && (
+                        <span className="text-[9px] font-bold text-lime">CHECKED IN</span>
                       )}
                     </div>
                   </div>

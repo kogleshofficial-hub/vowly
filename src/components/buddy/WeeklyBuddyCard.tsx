@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 type Member = { user_id: string; habit_title: string; display_name?: string | null; username?: string | null };
 type Peer = { user_id: string; username: string; display_name: string | null; avatar_url: string | null };
 type Pairing = { id: string; buddy_id: string; pairing_mode: "keep" | "auto_rotate" | "manual" };
-type Ping = { id: string; sender_id: string; recipient_id: string; prompt_text: string; created_at: string; missed_date: string | null };
+type Ping = { id: string; sender_id: string; recipient_id: string; prompt_text: string; created_at: string; missed_date: string | null; kind: "ping" | "absence_notice"; handled_at: string | null };
 
 const replies = [
   "All good. Just busy.",
@@ -46,7 +46,7 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
     const [{ data: memberRows }, { data: currentPair }, { data: pings }] = await Promise.all([
       db.from("squad_members").select("user_id,habit_title").eq("squad_id", squadId).eq("status", "active"),
       db.from("squad_buddies").select("id,buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).eq("week_start_date", weekStartDate).maybeSingle(),
-      db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at,missed_date").eq("recipient_id", userId).is("reply_text", null).order("created_at", { ascending: false }).limit(3),
+      db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at,missed_date,kind,handled_at").eq("recipient_id", userId).is("reply_text", null).is("handled_at", null).order("created_at", { ascending: false }).limit(3),
     ]);
     const roster = (memberRows ?? []) as Member[];
     const rosterIds = roster.map((member) => member.user_id);
@@ -180,6 +180,18 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
     setBusy(false);
   }
 
+  async function sendPingFromNotice(noticeId: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const { error: sendError } = await createClient().rpc("send_buddy_ping_from_absence_notice", {
+      p_notice_id: noticeId,
+    });
+    if (sendError) setError(sendError.message);
+    else await load();
+    setBusy(false);
+  }
+
   async function chooseBuddy(buddyId: string, mode: Pairing["pairing_mode"]) {
     if (!buddyId || buddyId === userId) return;
     setBusy(true);
@@ -195,7 +207,17 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   const buddyName = buddy?.display_name || buddy?.username || "Your buddy";
   return (
     <div className="mt-4 border-t border-white/[0.08] pt-3 text-zinc-100">
-      {inbox.map((ping) => (
+      {inbox.map((ping) => ping.kind === "absence_notice" ? (
+        <div key={ping.id} className="mb-3 rounded-xl border border-lime/20 bg-lime/[0.05] p-3">
+          <div className="flex items-center gap-2 text-[10px] font-bold text-lime"><Heart size={13} /> Private update from your buddy</div>
+          <p className="mt-1 text-sm font-semibold">{ping.prompt_text}</p>
+          <p className="mt-1 text-[10px] leading-5 text-zinc-400">You can check in privately. No explanation is needed.</p>
+          <button type="button" disabled={busy} onClick={() => void sendPingFromNotice(ping.id)}
+            className="mt-2 rounded-lg border border-lime/25 bg-lime/[0.08] px-3 py-2 text-[10px] font-bold text-lime disabled:opacity-50">
+            {busy ? "Sending..." : "You good?"}
+          </button>
+        </div>
+      ) : (
         <div key={ping.id} className="mb-3 rounded-xl border border-lime/20 bg-lime/[0.05] p-3">
           <div className="flex items-center gap-2 text-[10px] font-bold text-lime"><Heart size={13} /> Private check-in from your buddy</div>
           <p className="mt-1 text-sm font-semibold">{ping.prompt_text}</p>

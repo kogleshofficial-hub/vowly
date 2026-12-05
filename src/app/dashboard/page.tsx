@@ -13,7 +13,6 @@ import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
-import { SquadCommitmentStatusPills } from "@/components/commitment/SquadCommitmentStatusPills";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -317,16 +316,8 @@ export default async function DashboardPage({
   const { data: rawCommitmentStatuses } = squad
     ? await db.rpc("get_squad_commitment_status", { p_squad_id: squad.id, p_log_date: today })
     : { data: [] as { user_id: string; status_code: string }[] };
-  const commitmentStatuses = ((rawCommitmentStatuses ?? []) as { user_id: string; status_code: string }[])
-    .map((row) => {
-      const peer = peerMap.get(row.user_id);
-      return {
-        userId: row.user_id,
-        displayName: peer?.display_name || peer?.username || (row.user_id === user.id ? "You" : "Member"),
-        statusCode: row.status_code,
-      };
-    });
-  const myCommitmentIsPaused = commitmentStatuses.find((item) => item.userId === user.id)?.statusCode === "paused";
+  const myCommitmentIsPaused = ((rawCommitmentStatuses ?? []) as { user_id: string; status_code: string }[])
+    .some((row) => row.user_id === user.id && row.status_code === "paused");
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -366,7 +357,7 @@ export default async function DashboardPage({
 
 
   return (
-    <main className="vowly-dashboard relative space-y-5 pb-28">
+    <main className="relative space-y-5 pb-28">
       <header className="flex items-center justify-between pb-1">
         <div>
           <p className="text-[10px] font-black tracking-[.2em] text-lime">VOWLY · HOME FEED</p>
@@ -414,7 +405,6 @@ export default async function DashboardPage({
         </div>
         {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} isPaused={Boolean(myCommitmentIsPaused)} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
-        {squad && <SquadCommitmentStatusPills statuses={commitmentStatuses} />}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />

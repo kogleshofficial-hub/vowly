@@ -16,16 +16,20 @@ export default async function SettingsPage() {
   const [profileResult, preferencesResult, membershipResult] = await Promise.all([
     db.from("profiles").select("username").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-    db.from("squad_members")
-      .select("squad_id,habit_title,scheduled_days,is_paused,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .order("joined_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    db.rpc("get_my_squad_commitment_settings"),
   ]);
 
   if (!profileResult.data) redirect("/auth");
+
+  const myCommitmentSettings = ((membershipResult.data ?? []) as {
+    squad_id: string;
+    habit_title: string;
+    scheduled_days: string[] | null;
+    is_paused: boolean;
+    pause_resume_date: string | null;
+    total_vows_completed: number;
+    best_streak_ever: number;
+  }[])[0] ?? null;
 
   const preferences = {
     ...DEFAULT_PREFERENCES,
@@ -35,9 +39,9 @@ export default async function SettingsPage() {
   const commitmentToday = new Intl.DateTimeFormat("en-CA", {
     timeZone: preferences.timezone || "UTC",
   }).format(new Date());
-  const { data: commitmentStatusRows } = membershipResult.data
+  const { data: commitmentStatusRows } = myCommitmentSettings
     ? await db.rpc("get_squad_commitment_status", {
-        p_squad_id: membershipResult.data.squad_id,
+        p_squad_id: myCommitmentSettings.squad_id,
         p_log_date: commitmentToday,
       })
     : { data: [] as { user_id: string; status_code: string }[] };
@@ -53,7 +57,7 @@ export default async function SettingsPage() {
           Manage your profile, privacy and daily schedule.
         </p>
       </header>
-      {membershipResult.data && (
+      {myCommitmentSettings && (
         <section className="surface-card rounded-2xl p-4 sm:p-5">
           <div className="mb-3">
             <p className="telemetry text-[9px] text-lime">YOUR DAILY COMMITMENT</p>
@@ -61,13 +65,13 @@ export default async function SettingsPage() {
             <p className="mt-1 text-[11px] leading-5 text-zinc-500">Adjust your target, choose your active days, or pause without losing earned progress.</p>
           </div>
           <AdjustCommitmentSheet
-            squadId={membershipResult.data.squad_id}
-            initialHabitTitle={membershipResult.data.habit_title}
-            initialScheduledDays={(membershipResult.data.scheduled_days as string[] | null) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+            squadId={myCommitmentSettings.squad_id}
+            initialHabitTitle={myCommitmentSettings.habit_title}
+            initialScheduledDays={(myCommitmentSettings.scheduled_days as string[] | null) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
             isPaused={isCommitmentPaused}
-            pauseResumeDate={membershipResult.data.pause_resume_date}
-            totalVowsCompleted={membershipResult.data.total_vows_completed ?? 0}
-            bestStreakEver={membershipResult.data.best_streak_ever ?? 0}
+            pauseResumeDate={myCommitmentSettings.pause_resume_date}
+            totalVowsCompleted={myCommitmentSettings.total_vows_completed ?? 0}
+            bestStreakEver={myCommitmentSettings.best_streak_ever ?? 0}
             today={commitmentToday}
           />
         </section>

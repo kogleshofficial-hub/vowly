@@ -30,8 +30,6 @@ type Member = {
   role: string;
   agreed_to_pact: boolean;
   agreed_at: string | null;
-  missed_yesterday: boolean;
-  comeback_count: number;
   joined_at: string;
 };
 
@@ -74,7 +72,7 @@ export default async function SquadsPage() {
     const [{ data: squad }, { data: memberRows }, { data: preferences }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
       db.from("squad_members")
-        .select("user_id,habit_title,role,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled")
+        .select("user_id,habit_title,role,agreed_to_pact,agreed_at,joined_at")
         .eq("squad_id", membership.squad_id)
         .eq("status", "active"),
       db.from("profile_preferences").select("timezone").eq("user_id", user.id).maybeSingle(),

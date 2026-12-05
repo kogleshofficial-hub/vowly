@@ -126,39 +126,192 @@ ON CONFLICT(squad_member_id,effective_from) DO NOTHING;
 
 
 CREATE OR REPLACE FUNCTION public.log_one_tap_absence(p_squad_id uuid, p_preset text)
- RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
 AS $function$
-declare uid uuid:=(select auth.uid()); m public.squad_members%rowtype; tz text:='UTC'; d date; buddy uuid; metrics jsonb;
-begin
- if uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
- if p_preset not in('Missed today, back tomorrow','Taking a rest day','Need to adjust my schedule') then raise exception 'Invalid absence preset' using errcode='22023'; end if;
- select * into m from public.squad_members where squad_id=p_squad_id and user_id=uid and status='active' for update;
- if not found then raise exception 'Active squad membership required' using errcode='42501'; end if;
- if m.is_paused then raise exception 'Your commitment is paused' using errcode='22023'; end if;
- select coalesce(nullif(timezone,''),'UTC') into tz from public.profile_preferences where user_id=uid;
- if not exists(select 1 from pg_catalog.pg_timezone_names where name=tz) then tz:='UTC'; end if;
- d:=(pg_catalog.now() at time zone tz)::date;
- if exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d)
- or exists(select 1 from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='completed') then
-  raise exception 'Today is already checked in' using errcode='23505';
- end if;
- insert into public.daily_commitment_logs(squad_id,user_id,log_date,log_status,absence_preset,is_private_to_user)
- values(p_squad_id,uid,d,'absence_checkin',p_preset,true)
- on conflict(user_id,squad_id,log_date) do update set
-  log_status='absence_checkin',absence_preset=excluded.absence_preset,is_private_to_user=true,
-  grace_shield_used=false,grace_shield_checked=false,updated_at=now();
- select b.buddy_id into buddy from public.squad_buddies b
- join public.squad_members bm on bm.squad_id=b.squad_id and bm.user_id=b.buddy_id and bm.status='active'
- where b.squad_id=p_squad_id and b.user_id=uid
- and b.week_start_date between date_trunc('week',d::timestamp)::date-1 and date_trunc('week',d::timestamp)::date+1
- order by b.week_start_date desc limit 1;
- if buddy is not null then
-  insert into public.buddy_pings(squad_id,sender_id,recipient_id,prompt_text)
-  values(p_squad_id,uid,buddy,'A quiet check-in was logged. You good?');
- end if;
- metrics:=private.reconcile_commitment_streak(p_squad_id,uid);
- return pg_catalog.jsonb_build_object('log_status','absence_checkin','log_date',d,'is_private_to_user',true,'metrics',metrics);
-end;
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  m public.squad_members%rowtype;
+  tz text := 'UTC';
+  d date;
+  buddy uuid;
+  buddy_timezone text := 'UTC';
+  buddy_notifications_enabled boolean := true;
+  buddy_quiet_hours_start time without time zone := '22:00';
+  buddy_quiet_hours_end time without time zone := '07:00';
+  buddy_local_time time without time zone;
+  buddy_in_quiet_hours boolean := false;
+  metrics jsonb;
+BEGIN
+  IF uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING errcode = '42501';
+  END IF;
+
+  IF p_preset IS NULL OR p_preset NOT IN (
+    'Missed today, back tomorrow',
+    'Taking a rest day',
+    'Need to adjust my schedule'
+  ) THEN
+    RAISE EXCEPTION 'Invalid absence preset' USING errcode = '22023';
+  END IF;
+
+  SELECT *
+  INTO m
+  FROM public.squad_members
+  WHERE squad_id = p_squad_id
+    AND user_id = uid
+    AND status = 'active'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Active squad membership required' USING errcode = '42501';
+  END IF;
+
+  IF m.is_paused THEN
+    RAISE EXCEPTION 'Your commitment is paused' USING errcode = '22023';
+  END IF;
+
+  SELECT coalesce(nullif(timezone, ''), 'UTC')
+  INTO tz
+  FROM public.profile_preferences
+  WHERE user_id = uid;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = tz
+  ) THEN
+    tz := 'UTC';
+  END IF;
+
+  d := (pg_catalog.now() AT TIME ZONE tz)::date;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.daily_proofs
+    WHERE squad_id = p_squad_id
+      AND user_id = uid
+      AND proof_date = d
+  ) OR EXISTS (
+    SELECT 1
+    FROM public.daily_commitment_logs
+    WHERE squad_id = p_squad_id
+      AND user_id = uid
+      AND log_date = d
+      AND log_status = 'completed'
+  ) THEN
+    RAISE EXCEPTION 'Today is already checked in' USING errcode = '23505';
+  END IF;
+
+  INSERT INTO public.daily_commitment_logs(
+    squad_id,
+    user_id,
+    log_date,
+    log_status,
+    absence_preset,
+    is_private_to_user
+  )
+  VALUES (
+    p_squad_id,
+    uid,
+    d,
+    'absence_checkin',
+    p_preset,
+    true
+  )
+  ON CONFLICT (user_id, squad_id, log_date)
+  DO UPDATE SET
+    log_status = 'absence_checkin',
+    absence_preset = EXCLUDED.absence_preset,
+    is_private_to_user = true,
+    grace_shield_used = false,
+    grace_shield_checked = false,
+    updated_at = pg_catalog.now();
+
+  SELECT b.buddy_id
+  INTO buddy
+  FROM public.squad_buddies b
+  JOIN public.squad_members buddy_member
+    ON buddy_member.squad_id = b.squad_id
+    AND buddy_member.user_id = b.buddy_id
+    AND buddy_member.status = 'active'
+  WHERE b.squad_id = p_squad_id
+    AND b.user_id = uid
+    AND b.week_start_date = pg_catalog.date_trunc('week', d::timestamp)::date
+  ORDER BY b.created_at DESC
+  LIMIT 1;
+
+  IF buddy IS NOT NULL THEN
+    SELECT
+      coalesce(nullif(pp.timezone, ''), 'UTC'),
+      coalesce(pp.buddy_notifications_enabled, true),
+      coalesce(pp.buddy_quiet_hours_start, '22:00'::time),
+      coalesce(pp.buddy_quiet_hours_end, '07:00'::time)
+    INTO
+      buddy_timezone,
+      buddy_notifications_enabled,
+      buddy_quiet_hours_start,
+      buddy_quiet_hours_end
+    FROM public.profile_preferences pp
+    WHERE pp.user_id = buddy;
+
+    IF NOT FOUND THEN
+      buddy_timezone := 'UTC';
+      buddy_notifications_enabled := true;
+      buddy_quiet_hours_start := '22:00';
+      buddy_quiet_hours_end := '07:00';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_timezone_names
+      WHERE name = buddy_timezone
+    ) THEN
+      buddy_timezone := 'UTC';
+    END IF;
+
+    buddy_local_time := (pg_catalog.now() AT TIME ZONE buddy_timezone)::time;
+    buddy_in_quiet_hours :=
+      buddy_quiet_hours_start <> buddy_quiet_hours_end
+      AND CASE
+        WHEN buddy_quiet_hours_start < buddy_quiet_hours_end THEN
+          buddy_local_time >= buddy_quiet_hours_start
+          AND buddy_local_time < buddy_quiet_hours_end
+        ELSE
+          buddy_local_time >= buddy_quiet_hours_start
+          OR buddy_local_time < buddy_quiet_hours_end
+      END;
+
+    IF buddy_notifications_enabled AND NOT buddy_in_quiet_hours THEN
+      INSERT INTO public.buddy_pings(
+        squad_id,
+        sender_id,
+        recipient_id,
+        prompt_text,
+        missed_date
+      )
+      VALUES (
+        p_squad_id,
+        uid,
+        buddy,
+        'A quiet check-in was logged. You good?',
+        d
+      )
+      ON CONFLICT (squad_id, sender_id, recipient_id, missed_date)
+        WHERE missed_date IS NOT NULL
+      DO NOTHING;
+    END IF;
+  END IF;
+
+  metrics := private.reconcile_commitment_streak(p_squad_id, uid);
+
+  RETURN pg_catalog.jsonb_build_object(
+    'log_status', 'absence_checkin',
+    'log_date', d,
+    'is_private_to_user', true,
+    'metrics', metrics
+  );
+END;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.toggle_commitment_pause(p_squad_id uuid, p_pause boolean, p_resume_date date DEFAULT NULL::date)

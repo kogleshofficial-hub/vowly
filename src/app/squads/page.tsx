@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, Flame, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { InviteConversionCard } from "@/components/squad/InviteConversionCard";
+import { LeaveSquadButton } from "@/components/squad/LeaveSquadButton";
 import { SquadPactCard } from "@/components/squad/SquadPactCard";
 import { WeeklySquadRecap } from "@/components/squad/WeeklySquadRecap";
 import { WeeklyWrappedModal } from "@/components/share/WeeklyWrappedModal";
@@ -214,6 +215,7 @@ export default async function SquadsPage() {
               inviteConversions={squad.invite_conversions || 0}
               showMetrics={canManageDiscovery}
             />
+            <LeaveSquadButton squadName={squad.name} />
             <WeeklyWrappedModal
               squadName={squad.name}
               missionTag={squad.mission_tag || "Consistency"}

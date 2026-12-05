@@ -259,6 +259,7 @@ AS $function$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
   v_timezone text := 'UTC';
+  v_today date;
   v_date date;
 BEGIN
   IF v_uid IS NULL THEN
@@ -270,13 +271,27 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone) THEN
     v_timezone := 'UTC';
   END IF;
-  v_date := coalesce(p_log_date, (pg_catalog.now() AT TIME ZONE v_timezone)::date);
+  v_today := (pg_catalog.now() AT TIME ZONE v_timezone)::date;
+  v_date := coalesce(p_log_date, v_today);
 
   IF NOT EXISTS (
     SELECT 1 FROM public.squad_members viewer
     WHERE viewer.squad_id = p_squad_id AND viewer.user_id = v_uid AND viewer.status = 'active'
   ) THEN
     RAISE EXCEPTION 'Active squad membership required' USING errcode = '42501';
+  END IF;
+
+  -- Reconcile only the caller's own state when an auto-resume date has arrived.
+  IF EXISTS (
+    SELECT 1 FROM public.squad_members own_member
+    WHERE own_member.squad_id = p_squad_id
+      AND own_member.user_id = v_uid
+      AND own_member.status = 'active'
+      AND own_member.is_paused
+      AND own_member.pause_resume_date IS NOT NULL
+      AND own_member.pause_resume_date <= v_today
+  ) THEN
+    PERFORM private.reconcile_commitment_streak(p_squad_id, v_uid);
   END IF;
 
   RETURN QUERY

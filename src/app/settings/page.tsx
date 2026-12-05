@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
+import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
 import { BetaFeedbackSection } from "@/components/beta/BetaFeedbackSection";
 import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { DEFAULT_PREFERENCES } from "@/data/seedData";
@@ -12,9 +13,16 @@ export default async function SettingsPage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/auth");
 
-  const [profileResult, preferencesResult] = await Promise.all([
+  const [profileResult, preferencesResult, membershipResult] = await Promise.all([
     db.from("profiles").select("username").eq("id", user.id).single(),
     db.from("profile_preferences").select("*").eq("user_id", user.id).maybeSingle(),
+    db.from("squad_members")
+      .select("squad_id,habit_title,scheduled_days,is_paused,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("joined_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   if (!profileResult.data) redirect("/auth");
@@ -34,6 +42,25 @@ export default async function SettingsPage() {
           Manage your profile, privacy and daily schedule.
         </p>
       </header>
+      {membershipResult.data && (
+        <section className="surface-card rounded-2xl p-4 sm:p-5">
+          <div className="mb-3">
+            <p className="telemetry text-[9px] text-lime">YOUR DAILY COMMITMENT</p>
+            <h2 className="mt-2 text-sm font-bold">A schedule that can adapt.</h2>
+            <p className="mt-1 text-[11px] leading-5 text-zinc-500">Adjust your target, choose your active days, or pause without losing earned progress.</p>
+          </div>
+          <AdjustCommitmentSheet
+            squadId={membershipResult.data.squad_id}
+            initialHabitTitle={membershipResult.data.habit_title}
+            initialScheduledDays={(membershipResult.data.scheduled_days as string[] | null) ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+            isPaused={Boolean(membershipResult.data.is_paused)}
+            pauseResumeDate={membershipResult.data.pause_resume_date}
+            totalVowsCompleted={membershipResult.data.total_vows_completed ?? 0}
+            bestStreakEver={membershipResult.data.best_streak_ever ?? 0}
+            today={new Intl.DateTimeFormat("en-CA", { timeZone: preferences.timezone || "UTC" }).format(new Date())}
+          />
+        </section>
+      )}
       <SettingsPanel
         initialUsername={profileResult.data.username}
         initialPreferences={preferences}

@@ -71,6 +71,7 @@ export default async function ProfilePage() {
     db.from("squad_members")
       .select("id,squad_id,scheduled_days,scheduled_days_effective_on,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
       .eq("user_id", user.id)
+      .eq("status", "active")
       .order("joined_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -105,7 +106,7 @@ export default async function ProfilePage() {
     commitmentLogs = (logResult.data ?? []) as { log_date: string; log_status: string }[];
     scheduleHistory = (scheduleResult.data ?? []) as { effective_from: string; scheduled_days: string[] }[];
   }
-  const proofDates = new Set(proofs.map((proof) => proof.proof_date));
+  const proofDates = new Set(proofs.filter((proof) => membership && proof.proof_date && logsByDate.has(proof.proof_date)).map((proof) => proof.proof_date));
   const logsByDate = new Map(commitmentLogs.map((log) => [log.log_date, log.log_status]));
   const defaultDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const joinedDate = membership ? dateKey(new Date(membership.joined_at), timeZone) : null;
@@ -142,7 +143,7 @@ export default async function ProfilePage() {
     return { date: key, status: key < todayKey ? "missed" : "pending" };
   });
   const totalVowsCompleted = membership?.total_vows_completed ?? countResult.count ?? 0;
-  const bestStreakEver = membership?.best_streak_ever ?? profileResult.data?.longest_streak ?? 0;
+  const bestStreakEver = Math.max(membership?.best_streak_ever ?? 0, profile.longest_streak ?? 0);
   const signedProofs = await Promise.all(
     proofs.slice(0, 18).map(async (proof) => {
       const { data } = await db.storage.from("proof-images").createSignedUrl(proof.image_url, 120);

@@ -28,6 +28,7 @@ import { BETA_FEEDBACK_ENABLED } from "@/lib/betaFeedback";
 import { useVowlyStore } from "@/context/VowlyStoreContext";
 import { createClient } from "@/lib/supabase/client";
 import type { VowlyPreferences, VowlySquad } from "@/types/vowly";
+import { HonestHistoryHeatmap, HonestHistoryLegend, type HonestHistoryDay } from "@/components/analytics/HonestHistoryPanel";
 
 interface UserSummary {
   username: string;
@@ -46,10 +47,7 @@ interface TopUser {
   xp: number;
 }
 
-interface ConsistencyDay {
-  date: string;
-  checkedIn: boolean;
-}
+
 
 type InboxEntry = {
   id: string;
@@ -65,8 +63,10 @@ interface AppShellProps {
   preferences: VowlyPreferences;
   squad: VowlySquad | null;
   topUsers: TopUser[];
-  consistencyDays: ConsistencyDay[];
+  consistencyDays: HonestHistoryDay[];
   followThroughRate: number;
+  totalVowsCompleted: number;
+  bestStreakEver: number;
 }
 
 const navItems = [
@@ -222,13 +222,19 @@ function RightContextPanel({
   topUsers,
   consistencyDays,
   followThroughRate,
+  totalVowsCompleted,
+  bestStreakEver,
+  currentStreak,
   graceShields,
   daysTowardShield,
 }: {
   squad: VowlySquad | null;
   topUsers: TopUser[];
-  consistencyDays: ConsistencyDay[];
+  consistencyDays: HonestHistoryDay[];
   followThroughRate: number;
+  totalVowsCompleted: number;
+  bestStreakEver: number;
+  currentStreak: number;
   graceShields: number;
   daysTowardShield: number;
 }) {
@@ -264,14 +270,28 @@ function RightContextPanel({
             <p className="text-[9px] text-zinc-500">Follow-through</p>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-[repeat(15,minmax(0,1fr))] gap-1" aria-label="90 day consistency heatmap">
-          {consistencyDays.map((day) => (
-            <span key={day.date} title={day.date} className={"aspect-square rounded-[3px] " + (day.checkedIn ? "bg-lime" : "bg-[#E9E7E1]")} />
-          ))}
-        </div>
+        <HonestHistoryHeatmap days={consistencyDays} compact />
+        <HonestHistoryLegend compact />
         <div className="mt-3 flex items-center justify-between text-[9px] text-zinc-500">
           <span>90-day activity</span>
-          <span className="font-mono tabular-nums">{consistencyDays.filter((day) => day.checkedIn).length}/90 days</span>
+          <span className="font-mono tabular-nums">{consistencyDays.filter((day) => day.status === "completed").length}/90 days</span>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-1.5 border-t border-white/[0.07] pt-3">
+          <div className="min-w-0">
+            <p className="text-[7px] font-bold tracking-[0.12em] text-zinc-500">CURRENT</p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-lime">{currentStreak}</p>
+            <p className="text-[8px] text-zinc-500">Streak</p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[7px] font-bold tracking-[0.12em] text-zinc-500">LIFETIME</p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-zinc-100">{totalVowsCompleted}</p>
+            <p className="text-[8px] text-zinc-500">Vows kept</p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[7px] font-bold tracking-[0.12em] text-zinc-500">PERSONAL BEST</p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-zinc-100">{bestStreakEver}</p>
+            <p className="text-[8px] text-zinc-500">Days</p>
+          </div>
         </div>
       </section>
 
@@ -428,6 +448,8 @@ export function AppShell({
   topUsers,
   consistencyDays,
   followThroughRate,
+  totalVowsCompleted,
+  bestStreakEver,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -766,6 +788,9 @@ export function AppShell({
         topUsers={topUsers}
         consistencyDays={consistencyDays}
         followThroughRate={followThroughRate}
+        totalVowsCompleted={totalVowsCompleted}
+        bestStreakEver={bestStreakEver}
+        currentStreak={liveUser.currentStreak}
         graceShields={liveUser.graceShields ?? 0}
         daysTowardShield={liveUser.daysTowardShield ?? 0}
       />

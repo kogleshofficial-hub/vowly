@@ -208,6 +208,21 @@ begin
    delete from public.daily_commitment_logs where squad_id=p_squad_id and user_id=uid and log_date=d and log_status='paused'
     and not exists(select 1 from public.daily_proofs where squad_id=p_squad_id and user_id=uid and proof_date=d);
   end if;
+  -- Remove future pause placeholders when the member resumes before the selected date.
+  if m.pause_resume_date is not null and m.pause_resume_date>d then
+   delete from public.daily_commitment_logs pause_row
+   where pause_row.squad_id=p_squad_id
+     and pause_row.user_id=uid
+     and pause_row.log_date>d
+     and pause_row.log_date<m.pause_resume_date
+     and pause_row.log_status='paused'
+     and not exists(
+       select 1 from public.daily_proofs dp
+       where dp.squad_id=p_squad_id
+         and dp.user_id=uid
+         and dp.proof_date=pause_row.log_date
+     );
+  end if;
   update public.squad_members set is_paused=false,paused_at=null,pause_resume_date=null where id=m.id;
  end if;
  metrics:=private.reconcile_commitment_streak(p_squad_id,uid);

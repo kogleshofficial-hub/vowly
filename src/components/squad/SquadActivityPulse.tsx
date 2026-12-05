@@ -35,14 +35,20 @@ export function SquadActivityPulse({
   const [now, setNow] = useState(0);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     let channel: RealtimeChannel | null = null;
     let active = true;
-    const frame = window.requestAnimationFrame(() => {
-      setMounted(true);
-      setNow(Date.now());
-    });
-    const timer = window.setInterval(() => setNow(Date.now()), 60000);
-    const refreshTimer = window.setInterval(() => { if (active) router.refresh(); }, 30000);
+    setNow(Date.now());
+    const timer = window.setInterval(() => {
+      if (active) setNow(Date.now());
+    }, 60000);
+    const refreshTimer = window.setInterval(() => {
+      if (active) router.refresh();
+    }, 30000);
     const db = createClient();
     channel = db.channel("vowly-squad-pulse-" + squadId)
       .on("postgres_changes", {
@@ -65,12 +71,11 @@ export function SquadActivityPulse({
 
     return () => {
       active = false;
-      window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
       window.clearInterval(refreshTimer);
       if (channel) void db.removeChannel(channel);
     };
-  }, [router, squadId]);
+  }, [mounted, router, squadId]);
 
   return (
     <section className="mb-4 border-b border-[#111315]/[0.08] pb-4 text-[#111315]">

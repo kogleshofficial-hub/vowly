@@ -110,9 +110,9 @@ export function WeeklyRecapDrawer({
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-5 sm:px-7">
               <div>
-                <p className="text-[9px] font-bold tracking-[0.18em] text-[#BEF264]">SQUAD TELEMETRY</p>
-                <h2 id="vowly-weekly-recap-title" className="mt-1 text-xl font-bold text-white">Weekly Recap</h2>
-                <p className="mt-1 text-xs text-zinc-500">{squadName} · Last 7 days</p>
+                <p className="text-[9px] font-bold tracking-[0.18em] text-[#BEF264]">PERSONAL REVIEW</p>
+                <h2 id="vowly-weekly-recap-title" className="mt-1 text-xl font-bold text-white">Your weekly recap</h2>
+                <p className="mt-1 text-xs text-zinc-500">{squadName} · Private to you</p>
               </div>
               <button
                 type="button"
@@ -146,16 +146,16 @@ export function WeeklyRecapDrawer({
 
               <div className="mt-6">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <h3 className="text-xs font-bold text-white">Member consistency</h3>
-                  <p className="text-[9px] text-zinc-500">{members.length} active members</p>
+                  <h3 className="text-xs font-bold text-white">Your commitment history</h3>
+                  <p className="text-[9px] text-zinc-500">Personal view</p>
                 </div>
                 {members.length === 0 ? (
-                  <p className="rounded-xl border border-white/[0.07] bg-[#141418] p-4 text-xs text-zinc-500">No active squad members to display.</p>
+                  <p className="rounded-xl border border-white/[0.07] bg-[#141418] p-4 text-xs text-zinc-500">No personal commitment records to display.</p>
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-white/[0.07] bg-[#101014]">
                     <div className="min-w-[440px] p-3">
                       <div className="grid items-center gap-2" style={{ gridTemplateColumns: "minmax(104px,1fr) repeat(7,minmax(28px,1fr))" }}>
-                        <span className="text-[8px] font-bold tracking-[0.12em] text-zinc-600">MEMBER</span>
+                        <span className="text-[8px] font-bold tracking-[0.12em] text-zinc-600">YOU</span>
                         {days.map((day) => (
                           <span key={day.date} title={day.date} className="text-center text-[8px] font-bold text-zinc-500">{day.label}</span>
                         ))}
@@ -191,7 +191,7 @@ export function WeeklyRecapDrawer({
               </div>
 
               <p className="mt-5 rounded-xl border border-white/[0.07] bg-[#141418] px-3 py-3 text-[10px] leading-5 text-zinc-500">
-                The recap shares status only. Private absence reasons are never included.
+                Your detailed commitment history is private to you. Squad members do not see your missed days, rest days, or pause status.
               </p>
             </div>
           </aside>

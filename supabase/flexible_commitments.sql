@@ -143,6 +143,8 @@ DECLARE
   buddy_quiet_hours_end time without time zone := '07:00';
   buddy_local_time time without time zone;
   buddy_in_quiet_hours boolean := false;
+  scheduled_days_for_day text[];
+  weekday_name text;
   metrics jsonb;
 BEGIN
   IF uid IS NULL THEN
@@ -185,6 +187,27 @@ BEGIN
   END IF;
 
   d := (pg_catalog.now() AT TIME ZONE tz)::date;
+
+  SELECT sh.scheduled_days
+  INTO scheduled_days_for_day
+  FROM public.squad_member_schedule_history sh
+  WHERE sh.squad_member_id = m.id
+    AND sh.effective_from <= d
+  ORDER BY sh.effective_from DESC
+  LIMIT 1;
+
+  IF scheduled_days_for_day IS NULL THEN
+    scheduled_days_for_day := CASE
+      WHEN m.scheduled_days_effective_on IS NOT NULL AND d >= m.scheduled_days_effective_on
+        THEN coalesce(m.scheduled_days, ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[])
+      ELSE ARRAY['Mon','Tue','Wed','Thu','Fri','Sat','Sun']::text[]
+    END;
+  END IF;
+
+  weekday_name := CASE extract(isodow FROM d)::integer
+    WHEN 1 THEN 'Mon' WHEN 2 THEN 'Tue' WHEN 3 THEN 'Wed'
+    WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' WHEN 6 THEN 'Sat' ELSE 'Sun'
+  END;
 
   IF EXISTS (
     SELECT 1
@@ -282,7 +305,10 @@ BEGIN
           OR buddy_local_time < buddy_quiet_hours_end
       END;
 
-    IF buddy_notifications_enabled AND NOT buddy_in_quiet_hours THEN
+    IF p_preset = 'Missed today, back tomorrow'
+       AND weekday_name = ANY(scheduled_days_for_day)
+       AND buddy_notifications_enabled
+       AND NOT buddy_in_quiet_hours THEN
       INSERT INTO public.buddy_pings(
         squad_id,
         sender_id,

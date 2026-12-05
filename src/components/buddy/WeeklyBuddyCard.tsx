@@ -8,13 +8,20 @@ import { createClient } from "@/lib/supabase/client";
 type Member = { user_id: string; habit_title: string; display_name?: string | null; username?: string | null };
 type Peer = { user_id: string; username: string; display_name: string | null; avatar_url: string | null };
 type Pairing = { id: string; buddy_id: string; pairing_mode: "keep" | "auto_rotate" | "manual" };
-type Ping = { id: string; sender_id: string; recipient_id: string; prompt_text: string; created_at: string };
+type Ping = { id: string; sender_id: string; recipient_id: string; prompt_text: string; created_at: string; missed_date: string | null };
 
 const replies = [
-  "All good, busy day · locking in tonight",
-  "Rough day, bouncing back tomorrow",
-  "Thanks for checking in",
+  "All good. Just busy.",
+  "Missed today. Back tomorrow.",
+  "Taking a rest day.",
+  "Need to adjust my schedule.",
+  "I'd rather not talk about it right now.",
 ];
+
+function previousDateKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}
 
 export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   squadId: string; userId: string; today: string; weekStartDate: string;
@@ -24,6 +31,8 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   const [buddyHabit, setBuddyHabit] = useState("Daily habit");
   const [checkedIn, setCheckedIn] = useState(false);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [buddyMissedYesterday, setBuddyMissedYesterday] = useState(false);
+  const [missedDate, setMissedDate] = useState("");
   const [inbox, setInbox] = useState<Ping[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [busy, setBusy] = useState(false);
@@ -33,10 +42,11 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
 
   const load = useCallback(async () => {
     const db = createClient();
+    const previousDay = previousDateKey(today);
     const [{ data: memberRows }, { data: currentPair }, { data: pings }] = await Promise.all([
       db.from("squad_members").select("user_id,habit_title").eq("squad_id", squadId).eq("status", "active"),
       db.from("squad_buddies").select("id,buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).eq("week_start_date", weekStartDate).maybeSingle(),
-      db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at").eq("recipient_id", userId).is("reply_text", null).order("created_at", { ascending: false }).limit(2),
+      db.from("buddy_pings").select("id,sender_id,recipient_id,prompt_text,created_at,missed_date").eq("recipient_id", userId).is("reply_text", null).order("created_at", { ascending: false }).limit(3),
     ]);
     const roster = (memberRows ?? []) as Member[];
     const rosterIds = roster.map((member) => member.user_id);
@@ -46,36 +56,76 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
     const peerMap = new Map((peerRows ?? []).map((peer) => [peer.user_id, peer]));
     const namedRoster = roster.map((member) => ({ ...member, ...peerMap.get(member.user_id) }));
     setMembers(namedRoster);
+
     let selected = currentPair as Pairing | null;
     if (!selected && namedRoster.length > 1) {
       const ordered = [...namedRoster].sort((a, b) => a.user_id.localeCompare(b.user_id));
       const ownIndex = ordered.findIndex((member) => member.user_id === userId);
-      const { data: history } = await db.from("squad_buddies").select("buddy_id,pairing_mode").eq("squad_id", squadId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+      const { data: history } = await db.from("squad_buddies")
+        .select("buddy_id,pairing_mode")
+        .eq("squad_id", squadId)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1);
       const previous = history?.[0] as { buddy_id: string; pairing_mode: Pairing["pairing_mode"] } | undefined;
       const previousStillActive = previous && namedRoster.some((member) => member.user_id === previous.buddy_id);
-      const rotation = 1 + (Math.floor(Date.parse(weekStartDate + "T00:00:00Z") / 604800000) % (ordered.length - 1));
-      const candidate = previousStillActive && previous.pairing_mode !== "auto_rotate"
+      let candidate = previousStillActive && previous.pairing_mode !== "auto_rotate"
         ? namedRoster.find((member) => member.user_id === previous.buddy_id)
-        : ordered[(ownIndex + rotation) % ordered.length];
+        : undefined;
+
+      if (!candidate && ownIndex >= 0) {
+        const weekNumber = Math.floor(Date.parse(weekStartDate + "T12:00:00.000Z") / 604800000);
+        const shift = ((weekNumber % ordered.length) + ordered.length) % ordered.length;
+        const rotated = [...ordered.slice(shift), ...ordered.slice(0, shift)];
+        const position = rotated.findIndex((member) => member.user_id === userId);
+        const pairableCount = rotated.length - (rotated.length % 2);
+        const partnerIndex = position % 2 === 0 ? position + 1 : position - 1;
+        if (position >= 0 && position < pairableCount && partnerIndex < pairableCount) {
+          candidate = rotated[partnerIndex];
+        }
+      }
+
       if (candidate && candidate.user_id !== userId) {
         const { data: inserted } = await db.from("squad_buddies").upsert({
-          squad_id: squadId, user_id: userId, buddy_id: candidate.user_id,
-          week_start_date: weekStartDate, pairing_mode: previous?.pairing_mode ?? "keep",
-        }, { onConflict: "squad_id,user_id,week_start_date" }).select("id,buddy_id,pairing_mode").single();
+          squad_id: squadId,
+          user_id: userId,
+          buddy_id: candidate.user_id,
+          week_start_date: weekStartDate,
+          pairing_mode: previous?.pairing_mode ?? "keep",
+        }, { onConflict: "squad_id,user_id,week_start_date" })
+          .select("id,buddy_id,pairing_mode")
+          .single();
         selected = inserted as Pairing | null;
       }
     }
+
     setPairing(selected);
     const buddyId = selected?.buddy_id;
     if (buddyId) {
-      const [{ data: peer }, { data: proof }] = await Promise.all([
+      const [{ data: peer }, { data: proof }, { data: yesterdayStatuses }, { data: sentRows }] = await Promise.all([
         db.from("squad_peer_profiles").select("user_id,username,display_name,avatar_url").eq("user_id", buddyId).maybeSingle(),
         db.from("daily_proofs").select("created_at").eq("squad_id", squadId).eq("user_id", buddyId).eq("proof_date", today).maybeSingle(),
+        db.rpc("get_squad_commitment_status", { p_squad_id: squadId, p_log_date: previousDay }),
+        db.from("buddy_pings").select("id").eq("squad_id", squadId).eq("sender_id", userId)
+          .eq("recipient_id", buddyId).eq("missed_date", previousDay).limit(1),
       ]);
       setBuddy(peer as Peer | null);
       setBuddyHabit(roster.find((member) => member.user_id === buddyId)?.habit_title ?? "Daily habit");
       setCheckedIn(Boolean(proof));
       setCheckedAt(proof?.created_at ?? null);
+      const buddyStatus = ((yesterdayStatuses ?? []) as { user_id: string; status_code: string }[])
+        .find((row) => row.user_id === buddyId)?.status_code;
+      setBuddyMissedYesterday(buddyStatus === "missed");
+      setMissedDate(previousDay);
+      setPingSent(Boolean(sentRows?.length));
+    } else {
+      setBuddy(null);
+      setBuddyHabit("Daily habit");
+      setCheckedIn(false);
+      setCheckedAt(null);
+      setBuddyMissedYesterday(false);
+      setMissedDate(previousDay);
+      setPingSent(false);
     }
     setInbox((pings ?? []) as Ping[]);
   }, [squadId, userId, today, weekStartDate]);
@@ -94,29 +144,44 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
   }, [load, squadId, userId]);
 
   async function sendPing() {
-    if (!pairing || busy || pingSent) return;
-    setBusy(true); setError("");
-    const db = createClient();
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setError("Sign in again to send a private check-in."); setBusy(false); return; }
-    const { error: insertError } = await db.from("buddy_pings").insert({
-      squad_id: squadId, sender_id: user.id, recipient_id: pairing.buddy_id, prompt_text: "You good?",
+    if (!pairing || !buddyMissedYesterday || !missedDate || busy || pingSent) return;
+    setBusy(true);
+    setError("");
+    const { data: { user } } = await createClient().auth.getUser();
+    if (!user || user.id !== userId) {
+      setError("Sign in again to send a private check-in.");
+      setBusy(false);
+      return;
+    }
+    const { error: sendError } = await createClient().rpc("send_weekly_buddy_ping", {
+      p_squad_id: squadId,
+      p_recipient_id: pairing.buddy_id,
+      p_missed_date: missedDate,
     });
-    if (insertError) setError(insertError.message);
-    else setPingSent(true);
+    if (sendError) setError(sendError.message);
+    else {
+      setPingSent(true);
+      await load();
+    }
     setBusy(false);
   }
 
   async function reply(pingId: string, replyText: string) {
-    setBusy(true); setError("");
-    const { error: updateError } = await createClient().from("buddy_pings").update({ reply_text: replyText }).eq("id", pingId);
-    if (updateError) setError(updateError.message);
+    setBusy(true);
+    setError("");
+    const { error: replyError } = await createClient().rpc("reply_weekly_buddy_ping", {
+      p_ping_id: pingId,
+      p_reply_text: replyText,
+    });
+    if (replyError) setError(replyError.message);
     else setInbox((rows) => rows.filter((row) => row.id !== pingId));
     setBusy(false);
   }
 
   async function chooseBuddy(buddyId: string, mode: Pairing["pairing_mode"]) {
-    setBusy(true); setError("");
+    if (!buddyId || buddyId === userId) return;
+    setBusy(true);
+    setError("");
     const { data, error: saveError } = await createClient().from("squad_buddies").upsert({
       squad_id: squadId, user_id: userId, buddy_id: buddyId, week_start_date: weekStartDate, pairing_mode: mode,
     }, { onConflict: "squad_id,user_id,week_start_date" }).select("id,buddy_id,pairing_mode").single();
@@ -127,38 +192,72 @@ export function WeeklyBuddyCard({ squadId, userId, today, weekStartDate }: {
 
   const buddyName = buddy?.display_name || buddy?.username || "Your buddy";
   return (
-    <div className="mt-4 border-t border-[#111315]/[0.08] pt-3 text-[#111315]">
+    <div className="mt-4 border-t border-white/[0.08] pt-3 text-zinc-100">
       {inbox.map((ping) => (
-        <div key={ping.id} className="mb-3 rounded-xl border border-[#D95D39]/20 bg-[#FDF3EF] p-3">
-          <div className="flex items-center gap-2 text-[10px] font-bold text-[#A84123]"><Heart size={13} /> Private check-in from your buddy</div>
+        <div key={ping.id} className="mb-3 rounded-xl border border-lime/20 bg-lime/[0.05] p-3">
+          <div className="flex items-center gap-2 text-[10px] font-bold text-lime"><Heart size={13} /> Private check-in from your buddy</div>
           <p className="mt-1 text-sm font-semibold">{ping.prompt_text}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {replies.map((replyText) => <button key={replyText} type="button" disabled={busy} onClick={() => void reply(ping.id, replyText)} className="rounded-full border border-[#D95D39]/20 bg-white px-3 py-2 text-[9px] font-semibold text-[#A84123] disabled:opacity-50">{replyText}</button>)}
+            {replies.map((replyText) => (
+              <button key={replyText} type="button" disabled={busy} onClick={() => void reply(ping.id, replyText)}
+                className="rounded-full border border-white/[0.10] bg-[#0C0C0F] px-3 py-2 text-[9px] font-semibold text-zinc-200 disabled:opacity-50">
+                {replyText}
+              </button>
+            ))}
           </div>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold text-[#525866]">Your Buddy This Week · {mounted ? buddyName : "Loading buddy"}</p>
-          <p className="mt-1 truncate text-[10px] text-[#7E8591]">{buddyHabit} · {checkedIn ? "Checked in" + (mounted && checkedAt ? " · " + new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "Quiet today"}</p>
+          <p className="text-[10px] font-bold text-zinc-300">Your Buddy This Week · {mounted ? buddyName : "Loading buddy"}</p>
+          <p className="mt-1 truncate text-[10px] text-zinc-500">
+            {buddyHabit} · {checkedIn
+              ? "Checked in" + (mounted && checkedAt ? " · " + new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "")
+              : buddyMissedYesterday ? "Missed their last scheduled day"
+              : "No missed commitment yesterday"}
+          </p>
         </div>
-        {pairing && !checkedIn && <button type="button" onClick={() => void sendPing()} disabled={busy || pingSent} className="rounded-lg border border-[#D95D39]/25 bg-[#FDF3EF] px-3 py-2 text-[10px] font-bold text-[#A84123] disabled:opacity-50"><MessageCircle size={12} className="mr-1 inline" />{busy ? "Sending" : pingSent ? "Sent privately" : "You good?"}</button>}
+        {pairing && buddyMissedYesterday && (
+          <button type="button" onClick={() => void sendPing()} disabled={busy || pingSent}
+            className="rounded-lg border border-lime/25 bg-lime/[0.08] px-3 py-2 text-[10px] font-bold text-lime disabled:opacity-50">
+            <MessageCircle size={12} className="mr-1 inline" />{busy ? "Sending" : pingSent ? "Sent privately" : "You good?"}
+          </button>
+        )}
         <details className="relative">
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-[#111315]/10 bg-white px-2.5 py-2 text-[9px] font-semibold text-[#525866]"><Settings2 size={12} /> Buddy Options</summary>
-          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-[#111315]/10 bg-white p-3 shadow-xl">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-lg border border-white/[0.10] bg-[#0C0C0F] px-2.5 py-2 text-[9px] font-semibold text-zinc-300">
+            <Settings2 size={12} /> Buddy Options
+          </summary>
+          <div className="absolute right-0 z-20 mt-2 w-64 rounded-xl border border-white/[0.10] bg-[#141418] p-3 shadow-xl">
             <p className="text-[10px] font-bold">Pairing for this week</p>
-            <button type="button" onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "keep")} className="mt-2 block w-full rounded-lg bg-[#F3F2EE] px-3 py-2 text-left text-[10px]">Keep current buddy</button>
-            <label className="mt-2 block text-[9px] text-[#7E8591]">Choose someone from squad
-              <select value={pairing?.buddy_id ?? ""} onChange={(event) => void chooseBuddy(event.target.value, "manual")} className="mt-1 w-full rounded-lg border border-[#111315]/10 bg-white p-2 text-xs text-[#111315]">
-                {members.filter((member) => member.user_id !== userId).map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.username || "Squad member"} · {member.habit_title}</option>)}
+            <button type="button" disabled={!pairing || busy} onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "keep")}
+              className="mt-2 block w-full rounded-lg bg-[#0C0C0F] px-3 py-2 text-left text-[10px] disabled:opacity-50">
+              Keep current buddy for next week
+            </button>
+            <label className="mt-2 block text-[9px] text-zinc-500">Choose someone from squad
+              <select value={pairing?.buddy_id ?? ""} onChange={(event) => void chooseBuddy(event.target.value, "manual")}
+                className="mt-1 w-full rounded-lg border border-white/[0.10] bg-[#0C0C0F] p-2 text-xs text-zinc-100">
+                <option value="">Select a buddy</option>
+                {members.filter((member) => member.user_id !== userId).map((member) => (
+                  <option key={member.user_id} value={member.user_id}>
+                    {member.display_name || member.username || "Squad member"} · {member.habit_title}
+                  </option>
+                ))}
               </select>
             </label>
-            <button type="button" onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "auto_rotate")} className="mt-2 block w-full rounded-lg border border-[#D95D39]/20 px-3 py-2 text-left text-[10px]">Allow automatic weekly pairing</button>
+            <button type="button" disabled={!pairing || busy} onClick={() => pairing && void chooseBuddy(pairing.buddy_id, "auto_rotate")}
+              className="mt-2 block w-full rounded-lg border border-white/[0.10] px-3 py-2 text-left text-[10px] disabled:opacity-50">
+              Allow automatic weekly pairing
+            </button>
           </div>
         </details>
       </div>
-      {error && <p role="alert" className="mt-2 text-[9px] text-red-700">{error}</p>}
-      {!pairing && members.length <= 1 && <p className="mt-2 text-[10px] text-[#7E8591]">Invite one more squadmate to unlock weekly buddy pairing.</p>}
+      {error && <p role="alert" className="mt-2 text-[9px] text-red-300">{error}</p>}
+      {!pairing && members.length <= 1 && (
+        <p className="mt-2 text-[10px] text-zinc-500">Invite one more squadmate to unlock weekly buddy pairing.</p>
+      )}
+      {!pairing && members.length > 1 && members.length % 2 === 1 && (
+        <p className="mt-2 text-[10px] text-zinc-500">Your squad has an odd number of active members. No one is assigned a duplicate buddy. You can choose someone manually or invite one more person.</p>
+      )}
     </div>
   );
 }

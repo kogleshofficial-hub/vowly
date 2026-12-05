@@ -12,6 +12,8 @@ import { SquadStories, type SquadStory } from "@/components/feed/SquadStories";
 import { QuickCheckInSheet } from "@/components/checkin/QuickCheckInSheet";
 import { WeeklyBuddyCard } from "@/components/buddy/WeeklyBuddyCard";
 import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
+import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
+import { SquadCommitmentStatusPills } from "@/components/commitment/SquadCommitmentStatusPills";
 import { DEMO_SESSION_COOKIE, DEMO_USER_ID } from "@/lib/demoSession";
 
 type PeerProfile = {
@@ -37,6 +39,12 @@ type SquadMemberRow = {
   joined_at: string;
   reminder_time: string;
   reminders_enabled: boolean;
+  scheduled_days: string[];
+  is_paused: boolean;
+  paused_at: string | null;
+  pause_resume_date: string | null;
+  total_vows_completed: number;
+  best_streak_ever: number;
 };
 
 type SignedFeedItem = ProofFeedItem & {
@@ -221,7 +229,7 @@ export default async function DashboardPage({
 
     const [{ data: squadData }, { data: memberRows }] = await Promise.all([
       db.from("squads").select("*").eq("id", membership.squad_id).maybeSingle(),
-      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled").eq("squad_id", membership.squad_id).eq("status", "active"),
+      db.from("squad_members").select("id,squad_id,user_id,habit_title,status,role,daily_deadline_hour,agreed_to_pact,agreed_at,missed_yesterday,comeback_count,joined_at,reminder_time,reminders_enabled,scheduled_days,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever").eq("squad_id", membership.squad_id).eq("status", "active"),
     ]);
     squad = squadData as Squad | null;
     members = (memberRows ?? []) as SquadMemberRow[];
@@ -306,6 +314,18 @@ export default async function DashboardPage({
 
   const checkedInCount = todaysProofs.filter((entry) => members.some((member) => member.user_id === entry.user_id)).length;
   const myMembership = members.find((member) => member.user_id === user.id);
+  const { data: rawCommitmentStatuses } = squad
+    ? await db.rpc("get_squad_commitment_status", { p_squad_id: squad.id, p_log_date: today })
+    : { data: [] as { user_id: string; status_code: string }[] };
+  const commitmentStatuses = ((rawCommitmentStatuses ?? []) as { user_id: string; status_code: string }[])
+    .map((row) => {
+      const peer = peerMap.get(row.user_id);
+      return {
+        userId: row.user_id,
+        displayName: peer?.display_name || peer?.username || (row.user_id === user.id ? "You" : "Member"),
+        statusCode: row.status_code,
+      };
+    });
   const activityEvents: SquadActivityEvent[] = [
     ...(weeklyProofRows ?? []).map((proof) => {
       const peer = peerMap.get(proof.user_id);
@@ -369,17 +389,31 @@ export default async function DashboardPage({
             <h2 className="mt-1 text-lg font-bold">{myMembership?.habit_title || preferences?.primary_habit || "Set your daily habit"}</h2>
             <p className="mt-1 text-[11px] text-zinc-500">Small promises, kept one day at a time.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link href="/settings#daily-reminders" aria-label="Manage daily check-in reminders" className="flex h-8 w-8 items-center justify-center rounded-full border border-[#111315]/[0.10] bg-white text-[#D95D39]">
               <Bell size={15} strokeWidth={1.75} />
             </Link>
             <span className="rounded-full bg-[#DCFCE7] px-2.5 py-1.5 text-[9px] font-bold text-[#15803D]">
-              {mineToday ? "CHECKED IN" : "READY WHEN YOU ARE"}
+              {mineToday ? "CHECKED IN" : myMembership?.is_paused ? "PAUSED" : "READY WHEN YOU ARE"}
             </span>
+            {squad && myMembership && (
+              <AdjustCommitmentSheet
+                squadId={squad.id}
+                initialHabitTitle={myMembership.habit_title}
+                initialScheduledDays={myMembership.scheduled_days ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+                isPaused={myMembership.is_paused}
+                pauseResumeDate={myMembership.pause_resume_date}
+                totalVowsCompleted={myMembership.total_vows_completed}
+                bestStreakEver={myMembership.best_streak_ever}
+                today={today}
+                showPausedBanner
+              />
+            )}
           </div>
         </div>
-        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
+        {squad ? <QuickCheckInSheet squadId={squad.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} isPaused={Boolean(myMembership?.is_paused)} defaultPublic={Boolean(preferences?.profile_visibility)} today={today} /> : <Link href="#squad-setup" className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#D95D39] px-4 py-3 text-xs font-extrabold text-white">Create or Join a Squad</Link>}
         {squad ? <WeeklyBuddyCard squadId={squad.id} userId={user.id} today={today} weekStartDate={buddyWeekStartKey} /> : <p className="mt-3 text-center text-[10px] text-[#7E8591]">Join a squad to find a weekly buddy.</p>}
+        {squad && <SquadCommitmentStatusPills statuses={commitmentStatuses} />}
         <p className="mt-2 text-center text-[10px] text-[#7E8591]">{profile.current_streak} day personal streak · Personal streaks never erased</p>
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F3F2EE] px-3 py-2.5 text-[10px] leading-5 text-[#525866]">
           <ShieldCheck size={13} className="shrink-0 text-[#15803D]" />

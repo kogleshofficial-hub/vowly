@@ -69,13 +69,7 @@ export default async function ProfilePage() {
     db.from("daily_proofs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     db.from("daily_proofs").select("id,image_url,proof_date,xp_earned,squad_id").eq("user_id", user.id).order("proof_date", { ascending: false }).limit(90),
     db.from("user_milestones").select("milestone_key,unlocked_at").eq("user_id", user.id).order("unlocked_at", { ascending: true }),
-    db.from("squad_members")
-      .select("id,squad_id,scheduled_days,scheduled_days_effective_on,is_paused,paused_at,pause_resume_date,total_vows_completed,best_streak_ever,joined_at")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .order("joined_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    db.rpc("get_my_squad_commitment_settings"),
   ]);
 
   if (!profileResult.data) redirect("/auth");
@@ -88,7 +82,18 @@ export default async function ProfilePage() {
   const timeZone = preferences.timezone || "UTC";
   const todayKey = dateKey(new Date(), timeZone);
   const firstDayKey = addDaysToDateKey(todayKey, -89);
-  const membership = membershipResult.data;
+  const membership = ((membershipResult.data ?? []) as {
+    id: string;
+    squad_id: string;
+    scheduled_days: string[] | null;
+    scheduled_days_effective_on: string;
+    is_paused: boolean;
+    paused_at: string | null;
+    pause_resume_date: string | null;
+    total_vows_completed: number;
+    best_streak_ever: number;
+    joined_at: string;
+  }[])[0] ?? null;
   let commitmentLogs: { log_date: string; log_status: string }[] = [];
   let scheduleHistory: { effective_from: string; scheduled_days: string[] }[] = [];
   if (membership) {

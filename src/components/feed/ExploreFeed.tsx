@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Archive, Clock3, Compass, Loader2, Search, Sparkles } from "lucide-react";
+import { Archive, ArrowRight, Clock3, Compass, Loader2, Search, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ProofCard, type ProofFeedItem } from "@/components/feed/ProofCard";
 
@@ -262,11 +262,16 @@ export function ExploreFeed({
                 <button type="button" onClick={() => void refreshLive()} className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">Try Again</button>
               </div>
             ) : (
-              <div className="surface-card mt-5 rounded-2xl px-5 py-10 text-center">
-                <Sparkles size={25} className="mx-auto text-[#D95D39]" />
-                <h3 className="mt-3 text-base font-bold">No public vows posted in the last 24 hours yet.</h3>
-                <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-zinc-500">Be the first to seal today&apos;s vow. Your post will appear here only when you choose to share it publicly.</p>
-                <Link href={guest ? "/auth" : "/verify"} className="btn-primary mt-5 inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold">{guest ? "Join VOWLY" : "Check In Now"}</Link>
+              <div className="surface-card mt-5 overflow-hidden rounded-[24px] border border-zinc-200/80 bg-white px-5 py-10 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:px-8">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                  <Sparkles size={23} strokeWidth={1.75} />
+                </span>
+                <p className="mt-4 text-[9px] font-bold tracking-[0.16em] text-emerald-700">THE PUBLIC WINDOW IS OPEN</p>
+                <h3 className="mx-auto mt-3 max-w-xl font-display text-lg font-semibold leading-7 tracking-[-0.035em] text-zinc-950">Today&apos;s 24-hour live feed is open · Be the first to seal a public vow today</h3>
+                <p className="mx-auto mt-2 max-w-sm text-xs leading-6 text-zinc-500">A check-in appears here only when its creator chooses to share it publicly.</p>
+                <Link href={guest ? "/auth" : "/dashboard"} className="btn-verified mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-b-[3px] border-emerald-800 px-6 py-3 text-xs font-extrabold text-white transition active:translate-y-[2px] active:border-b">
+                  Start a Free Vow <ArrowRight size={15} />
+                </Link>
               </div>
             )
           ) : (

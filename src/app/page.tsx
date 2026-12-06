@@ -58,8 +58,7 @@ function TimelineNode({
           {day}
         </span>
         <span>
-          <span className={"block font-mono text-[9px] font-bold tracking-[0.12em] " + (active ? "text-emerald-700" : "text-zinc-500")}>{day}</span>
-          <span className="mt-1 block text-xs font-semibold text-zinc-900">{title}</span>
+          <span className="block text-xs font-semibold text-zinc-900">{title}</span>
         </span>
       </span>
       <span className={"mt-3 block pr-3 text-[10px] leading-5 transition-colors " + (active ? "text-zinc-800" : "text-zinc-500")}>{detail}</span>

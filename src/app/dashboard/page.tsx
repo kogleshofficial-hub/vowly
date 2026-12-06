@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { Bell, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { type Profile, type Squad } from "@/lib/types";
-import { createSquadAction, joinSquadAction } from "@/app/actions";
+import { joinSquadAction } from "@/app/actions";
 import { SignOutButton } from "@/components/sign-out";
 import { SupportiveNoteButtons } from "@/components/squad/SupportiveNoteButtons";
 import { SquadActivityPulse, type SquadActivityEvent } from "@/components/squad/SquadActivityPulse";
@@ -14,6 +14,7 @@ import { StartTogetherCard } from "@/components/focus/StartTogetherCard";
 import { AdjustCommitmentSheet } from "@/components/commitment/AdjustCommitmentSheet";
 import { WeeklyRecapDrawer, type WeeklyRecapStatus } from "@/components/squad/WeeklyRecapDrawer";
 import { DEMO_SESSION_COOKIE } from "@/lib/demoSession";
+import { InviteLinkCard, QuickStartVowCard } from "@/components/onboarding/FirstVowOnboarding";
 
 type PeerProfile = {
   user_id: string;
@@ -361,10 +362,14 @@ export default async function DashboardPage({
       </header>
 
       {errorMessage && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-xs text-red-300">{errorMessage}</p>}
-      <div className="space-y-3">
-        <StartTogetherCard squadId={squad?.id ?? null} userId={user.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} />
-      </div>
+      {squad?.invite_code && <InviteLinkCard inviteCode={squad.invite_code} squadName={squad.name} memberCount={members.length} />}
+      {squad && (
+        <div className="space-y-3">
+          <StartTogetherCard squadId={squad.id} userId={user.id} habitTitle={myMembership?.habit_title || preferences?.primary_habit || "Daily vow"} alreadyCheckedIn={mineToday} />
+        </div>
+      )}
 
+      {squad && (
       <section id="daily-vow" className="surface-card rounded-[24px] p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -402,6 +407,7 @@ export default async function DashboardPage({
           Your streak stays yours even if a squadmate misses.
         </p>
       </section>
+      )}
 
       {squad ? (
         <>
@@ -442,112 +448,31 @@ export default async function DashboardPage({
         </>
       ) : (
         <section id="squad-setup" className="scroll-mt-24 space-y-4">
-          <div className="surface-card overflow-hidden rounded-[24px]">
-            <div className="border-b border-[#111315]/[0.07] bg-[radial-gradient(ellipse_at_100%_0%,rgba(217,93,57,.12),transparent_55%),#FFFFFF] px-5 py-5 sm:px-6">
-              <p className="text-[9px] font-black tracking-[.18em] text-[#A84123]">YOUR FIRST STEP</p>
-              <h2 className="mt-2 text-xl font-extrabold tracking-tight text-[#111315]">Start with one promise.</h2>
-              <p className="mt-2 max-w-xl text-xs leading-6 text-[#525866]">Create a small squad with people you trust, or join someone who has already invited you. Your personal progress stays yours either way.</p>
+          <QuickStartVowCard initialHabit={preferences?.primary_habit || ""} />
+          <details open={Boolean(inviteCode)} className="surface-card group overflow-hidden rounded-[22px] border border-zinc-200/80 bg-white">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-4 marker:hidden [&::-webkit-details-marker]:hidden">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700"><Users size={17} strokeWidth={1.75} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-zinc-900">Already have an invite?</span>
+                <span className="mt-1 block text-[10px] leading-4 text-zinc-500">Join a private squad with its six-character code.</span>
+              </span>
+              <span aria-hidden="true" className="text-xl font-light text-zinc-500 transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <div className="border-t border-zinc-200/70 bg-white p-4">
+              <form action={joinSquadAction} className="space-y-3">
+                <label className="block text-[11px] font-semibold text-zinc-700">
+                  Invite code
+                  <input name="code" required minLength={6} maxLength={6} pattern="[A-Za-z0-9]{6}" autoCapitalize="characters" autoComplete="off" defaultValue={inviteCode} placeholder="ABC123" className="mt-1.5 min-h-12 w-full rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3.5 font-mono text-base font-bold uppercase tracking-[.2em] text-zinc-950 placeholder:text-zinc-400 outline-none focus:border-emerald-500 focus:bg-white" />
+                </label>
+                <label className="block text-[11px] font-semibold text-zinc-700">
+                  Your daily vow in this squad
+                  <input name="habit" required minLength={3} maxLength={120} placeholder="What will you work on?" className="mt-1.5 min-h-12 w-full rounded-xl border border-zinc-200 bg-[#FAFAFA] px-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none focus:border-emerald-500 focus:bg-white" />
+                </label>
+                <button className="btn-verified flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold">Join your squad</button>
+              </form>
             </div>
-
-            <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
-              <details open={!inviteCode} className="group overflow-hidden rounded-2xl border border-[#D95D39]/25 bg-[#FAF9F6]">
-                <summary className="flex min-h-[86px] cursor-pointer list-none items-center gap-3 px-4 py-4 marker:hidden [&::-webkit-details-marker]:hidden">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D95D39]/[0.10] text-sm font-black text-[#A84123]">01</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-[#111315]">Create a new squad</span>
-                    <span className="mt-1 block text-[10px] leading-4 text-[#626A75]">Set the shared goal and invite up to three people</span>
-                  </span>
-                  <span aria-hidden="true" className="text-xl font-light text-[#A84123] transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <div className="border-t border-[#111315]/[0.07] bg-white p-4">
-                  <form action={createSquadAction} className="space-y-3">
-                    <label className="block text-[11px] font-semibold text-[#525866]">
-                      Squad name
-                      <input name="name" required minLength={2} maxLength={48} placeholder="For example, The Study Circle" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 text-sm text-[#111315] placeholder:text-[#626A75] outline-none focus:border-[#D95D39]/60 focus:bg-white" />
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="block text-[11px] font-semibold text-[#525866]">
-                        Squad cycle
-                        <select name="duration" defaultValue="30" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-sm text-[#111315] outline-none focus:border-[#D95D39]/60">
-                          <option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option>
-                        </select>
-                      </label>
-                      <label className="block text-[11px] font-semibold text-[#525866]">
-                        Squad mission
-                        <select name="missionTag" defaultValue="Consistency" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-sm text-[#111315] outline-none focus:border-[#D95D39]/60">
-                          <option>Exam Grind</option><option>5AM Club</option><option>75-Day Focus</option><option>Fitness</option><option>Builder Sprint</option><option>Consistency</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <label className="block text-[11px] font-semibold text-[#525866]">
-                      Your daily habit
-                      <input name="habit" required minLength={3} maxLength={120} placeholder="What will you do each day?" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 text-sm text-[#111315] placeholder:text-[#626A75] outline-none focus:border-[#D95D39]/60 focus:bg-white" />
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="block text-[11px] font-semibold text-[#525866]">
-                        Weekly target
-                        <select name="charterWeeklyTarget" defaultValue="6" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-sm text-[#111315] outline-none focus:border-[#D95D39]/60">
-                          <option value="5">5 of 7 days</option><option value="6">6 of 7 days</option><option value="7">Every day</option>
-                        </select>
-                      </label>
-                      <label className="block text-[11px] font-semibold text-[#525866]">
-                        Daily deadline
-                        <select name="deadline" defaultValue="23" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3 text-sm text-[#111315] outline-none focus:border-[#D95D39]/60">
-                          {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}
-                        </select>
-                      </label>
-                    </div>
-
-                    <details className="rounded-xl border border-[#111315]/[0.08] bg-[#FAF9F6] p-3">
-                      <summary className="cursor-pointer text-[11px] font-semibold text-[#525866]">Review the squad promise</summary>
-                      <label className="mt-3 block text-[10px] leading-5 text-[#626A75]">
-                        Every member agrees to this shared commitment. You can edit it before creating the squad.
-                        <textarea name="charterPromise" rows={3} maxLength={280} defaultValue="One person's bad day never erases everyone else's streak. We focus on bounce-back speed." className="mt-2 w-full rounded-lg border border-[#111315]/[0.10] bg-white px-3 py-2.5 text-xs leading-5 text-[#111315] outline-none focus:border-[#D95D39]/60" />
-                      </label>
-                    </details>
-
-                    <button className="flex min-h-12 w-full items-center justify-center rounded-xl border-b-[3px] border-[#A84123] bg-[#D95D39] px-4 py-3 text-sm font-extrabold text-white transition hover:brightness-[1.03] active:translate-y-[2px] active:border-b">
-                      Create your squad
-                    </button>
-                    <p className="text-center text-[9px] leading-5 text-[#626A75]">You can invite people after your squad is created.</p>
-                  </form>
-                </div>
-              </details>
-
-              <details open={Boolean(inviteCode)} className="group overflow-hidden rounded-2xl border border-[#15803D]/20 bg-[#F6FAF7]">
-                <summary className="flex min-h-[86px] cursor-pointer list-none items-center gap-3 px-4 py-4 marker:hidden [&::-webkit-details-marker]:hidden">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#15803D]/[0.09] text-sm font-black text-[#166534]">02</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-[#111315]">Join with an invite code</span>
-                    <span className="mt-1 block text-[10px] leading-4 text-[#626A75]">Have a six-character code from a friend?</span>
-                  </span>
-                  <span aria-hidden="true" className="text-xl font-light text-[#166534] transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <div className="border-t border-[#111315]/[0.07] bg-white p-4">
-                  <form action={joinSquadAction} className="space-y-3">
-                    <label className="block text-[11px] font-semibold text-[#525866]">
-                      Invite code
-                      <input name="code" required minLength={6} maxLength={6} pattern="[A-Za-z0-9]{6}" autoCapitalize="characters" autoComplete="off" defaultValue={inviteCode} placeholder="ABC123" className="mt-1.5 min-h-12 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 font-mono text-base font-bold uppercase tracking-[.2em] text-[#111315] placeholder:text-[#626A75] outline-none focus:border-[#15803D]/50 focus:bg-white" />
-                    </label>
-                    <label className="block text-[11px] font-semibold text-[#525866]">
-                      Your daily habit in this squad
-                      <input name="habit" required minLength={3} maxLength={120} placeholder="What will you work on?" className="mt-1.5 min-h-11 w-full rounded-xl border border-[#111315]/[0.10] bg-[#F3F2EE] px-3.5 text-sm text-[#111315] placeholder:text-[#626A75] outline-none focus:border-[#15803D]/50 focus:bg-white" />
-                    </label>
-                    <button className="flex min-h-12 w-full items-center justify-center rounded-xl border border-[#15803D]/25 bg-[#15803D]/[0.08] px-4 py-3 text-sm font-extrabold text-[#166534] transition hover:bg-[#15803D]/[0.12]">
-                      Join your squad
-                    </button>
-                  </form>
-                  <p className="mt-3 text-center text-[9px] leading-5 text-[#626A75]">Only people with a valid invite code can join a private squad.</p>
-                </div>
-              </details>
-            </div>
-          </div>
+          </details>
         </section>
       )}
-
-    </main>
   );
 }

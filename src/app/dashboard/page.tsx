@@ -474,5 +474,6 @@ export default async function DashboardPage({
           </details>
         </section>
       )}
+    </main>
   );
 }

@@ -187,17 +187,29 @@ export async function POST(request: Request) {
     });
 
     if (recordError) {
+      console.error("VOWLY live proof recording failed.", {
+        code: recordError.code ?? "UNKNOWN",
+        message: recordError.message ?? "Unknown database error",
+        hint: recordError.hint ?? undefined,
+      });
       if (recordError.code === "23505") return NextResponse.json({ error: "Today's check-in is already recorded." }, { status: 409 });
       if (recordError.code === "42501") return NextResponse.json({ error: "An active squad membership and saved habit are required." }, { status: 403 });
-      return NextResponse.json({ error: "Could not record this proof." }, { status: 400 });
+      if (recordError.code === "23514") return NextResponse.json({ error: "A proof reward rule rejected this check-in. The issue has been logged; please try again." }, { status: 500 });
+      return NextResponse.json({ error: "Could not record this proof. The issue has been logged; please try again." }, { status: 500 });
     }
+
+    const { data: savedProof } = await db.from("daily_proofs")
+      .select("xp_earned")
+      .eq("id", proofId)
+      .eq("user_id", user.id)
+      .maybeSingle();
 
     return NextResponse.json({
       proofId,
       proofHash: serverHash,
       capturedAt,
       captureQualityPassed: true,
-      xp: 50,
+      xp: savedProof?.xp_earned ?? 50,
       isPublic,
       caption: caption.trim(),
       habitTitle,

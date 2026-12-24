@@ -210,15 +210,12 @@ export default function Home() {
 
   useEffect(() => {
     if (!timerRunning) return;
-    const interval = window.setInterval(() => {
+    const timeout = window.setTimeout(() => {
       setTimerSeconds((current) => Math.max(0, current - 1));
+      if (timerSeconds <= 1) setTimerRunning(false);
     }, 1000);
-    return () => window.clearInterval(interval);
-  }, [timerRunning]);
-
-  useEffect(() => {
-    if (timerSeconds === 0) setTimerRunning(false);
-  }, [timerSeconds]);
+    return () => window.clearTimeout(timeout);
+  }, [timerRunning, timerSeconds]);
 
   async function enableCamera() {
     setCameraError("");
@@ -442,7 +439,11 @@ export default function Home() {
                 aria-label={checkedIn ? "Sealed proof preview. Tap to send a reaction." : "Proof viewfinder preview"}
               >
                 <video ref={videoRef} className={"oled-camera-video" + (cameraActive && !capturedFrame ? " visible" : "")} playsInline muted aria-label="Optional live camera preview" />
-                {capturedFrame ? <img src={capturedFrame} alt="Locally captured VOWLY preview frame" className="oled-captured-image" /> : null}
+                {capturedFrame ? (
+                  // A one-use camera frame held only in memory; Next Image optimisation is not useful here.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={capturedFrame} alt="Locally captured VOWLY preview frame" className="oled-captured-image" />
+                ) : null}
                 <div className="oled-viewfinder-grid" aria-hidden="true" />
                 <div className="oled-focus-reticles" aria-hidden="true" />
                 <div className="oled-viewfinder-top">

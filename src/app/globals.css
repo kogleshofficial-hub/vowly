@@ -1037,3 +1037,10 @@ option { background: #FFFFFF; color: #111113; }
     transition-duration: .01ms !important;
   }
 }
+
+.oled-shield-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 11px; border: 1px solid rgba(255,255,255,.075); border-radius: 11px; background: rgba(255,255,255,.025); }
+.oled-shield-toggle-row p { margin-top: 3px; color: #E4E4E7; font-size: 9px; font-weight: 700; }
+.oled-switch { display: flex; width: 39px; height: 23px; align-items: center; padding: 2px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: #27272A; transition: background .18s ease,border-color .18s ease; }
+.oled-switch > span { width: 17px; height: 17px; border-radius: 50%; background: #A1A1AA; transition: transform .18s ease,background .18s ease; }
+.oled-switch.on { border-color: rgba(52,211,153,.42); background: #047857; }
+.oled-switch.on > span { transform: translateX(15px); background: #FFFFFF; }

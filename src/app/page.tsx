@@ -9,19 +9,14 @@ import {
   Camera,
   Check,
   Clock3,
-  Flame,
   HeartHandshake,
   LockKeyhole,
   MessageCircle,
   Pause,
   Play,
-  Plus,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
-  Users,
   X,
-  Zap,
 } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
@@ -279,21 +274,25 @@ export default function Home() {
     setReactions([]);
   }
 
-  function addReaction(event: MouseEvent<HTMLDivElement>) {
+  function spawnReaction(clientX: number, clientY: number, element: HTMLDivElement) {
     if (!checkedIn) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
     const emojis = ["🔥", "⚡", "🫡"];
     const reaction: Reaction = {
       id: Date.now() + Math.floor(Math.random() * 1000),
       emoji: emojis[Math.floor(Math.random() * emojis.length)],
-      x: event.clientX - bounds.left,
-      y: event.clientY - bounds.top,
+      x: clientX - bounds.left,
+      y: clientY - bounds.top,
       dx: Math.round((Math.random() - 0.5) * 90),
     };
     setReactions((current) => [...current, reaction]);
     window.setTimeout(() => {
       setReactions((current) => current.filter((item) => item.id !== reaction.id));
     }, 1050);
+  }
+
+  function addReaction(event: MouseEvent<HTMLDivElement>) {
+    spawnReaction(event.clientX, event.clientY, event.currentTarget);
   }
 
   function simulateRestDay() {
@@ -435,12 +434,7 @@ export default function Home() {
                   if (checkedIn && (event.key === "Enter" || event.key === " ")) {
                     event.preventDefault();
                     const bounds = event.currentTarget.getBoundingClientRect();
-                    const fakeEvent = {
-                      currentTarget: event.currentTarget,
-                      clientX: bounds.left + bounds.width / 2,
-                      clientY: bounds.top + bounds.height / 2,
-                    } as MouseEvent<HTMLDivElement>;
-                    addReaction(fakeEvent);
+                    spawnReaction(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, event.currentTarget);
                   }
                 }}
                 role={checkedIn ? "button" : undefined}
@@ -575,7 +569,11 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <motion.section className="oled-module md:col-span-5" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+            <motion.section onPointerMove={(event) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              event.currentTarget.style.setProperty("--spot-x", (event.clientX - bounds.left) + "px");
+              event.currentTarget.style.setProperty("--spot-y", (event.clientY - bounds.top) + "px");
+            }} className="oled-module md:col-span-5" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
               <div className="oled-module-top">
                 <span className="oled-overline">01 · PRIVATE BY DESIGN</span>
                 <span className="oled-module-icon"><HeartHandshake size={17} /></span>
@@ -614,7 +612,11 @@ export default function Home() {
               <div className="oled-privacy-line mt-4"><LockKeyhole size={13} /> Public Missed-Day Shame Alerts: <strong>OFF</strong></div>
             </motion.section>
 
-            <motion.section className="oled-module md:col-span-4" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+            <motion.section onPointerMove={(event) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              event.currentTarget.style.setProperty("--spot-x", (event.clientX - bounds.left) + "px");
+              event.currentTarget.style.setProperty("--spot-y", (event.clientY - bounds.top) + "px");
+            }} className="oled-module md:col-span-4" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
               <div className="oled-module-top">
                 <span className="oled-overline">02 · SHOW THE WORK</span>
                 <span className="oled-module-icon"><Clock3 size={17} /></span>
@@ -662,7 +664,11 @@ export default function Home() {
               </div>
             </motion.section>
 
-            <motion.section className="oled-module md:col-span-3" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+            <motion.section onPointerMove={(event) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              event.currentTarget.style.setProperty("--spot-x", (event.clientX - bounds.left) + "px");
+              event.currentTarget.style.setProperty("--spot-y", (event.clientY - bounds.top) + "px");
+            }} className="oled-module md:col-span-3" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
               <div className="oled-module-top">
                 <span className="oled-overline">03 · RETURN STRONGER</span>
                 <span className="oled-module-icon"><ShieldCheck size={17} /></span>
@@ -675,6 +681,24 @@ export default function Home() {
                 <span className="oled-overline mt-3">PERSONAL RECORD</span>
                 <strong>{shieldEnabled ? "14 DAYS" : "14 DAYS"}</strong>
                 <span className={"oled-shield-status" + (shieldEnabled ? " active" : "")}>{shieldEnabled ? "PROTECTED" : "EARNED · SHIELD PAUSED"}</span>
+              </div>
+              <div className="oled-shield-toggle-row mt-3">
+                <div>
+                  <span className="oled-micro">PERSONAL STREAK SHIELD</span>
+                  <p>{shieldEnabled ? "Protection is active" : "Protection is paused"}</p>
+                </div>
+                <motion.button
+                  type="button"
+                  role="switch"
+                  aria-checked={shieldEnabled}
+                  aria-label="Toggle personal streak shield"
+                  onClick={() => setShieldEnabled((value) => !value)}
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING}
+                  className={"oled-switch" + (shieldEnabled ? " on" : "")}
+                >
+                  <span />
+                </motion.button>
               </div>
               <div className="oled-rest-state mt-4">
                 <div>

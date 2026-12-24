@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://vowly-ochre.vercel.app"),
   title: "VOWLY · Keep the Promise",
-  description: "Build consistent habits with a small accountability squad. Record visual check-ins, support your people, and keep your progress in view.",
+  description: "Build consistent habits with a private 2 to 4 person accountability squad. Capture daily visual check-ins, support your people, and keep your personal progress protected.",
   applicationName: "VOWLY",
   keywords: ["habit tracker", "accountability squad", "daily check-in", "study accountability", "VOWLY"],
   alternates: { canonical: "/" },
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FAFAFA",
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
 };

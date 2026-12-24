@@ -1,99 +1,190 @@
 "use client";
 
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import {
+  Activity,
   ArrowRight,
+  ArrowUpRight,
+  Camera,
   Check,
   Clock3,
-  Compass,
-  Copy,
+  Flame,
+  HeartHandshake,
   LockKeyhole,
+  MessageCircle,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
+  Users,
+  X,
+  Zap,
 } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import { TactileLink } from "@/components/ui/TactileButton";
 
-function VowlyMark({ size = 38 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} fill="none" aria-hidden="true">
-      <path d="M24 3.5 41 10v12.2c0 10.4-6.8 17.5-17 22.3C13.8 39.7 7 32.6 7 22.2V10L24 3.5Z" stroke="#10B981" strokeWidth="2.25" strokeLinejoin="round" />
-      <path d="m13.5 24.2 7.1 7.1L35 16.8" stroke="#10B981" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+const SPRING = { type: "spring", stiffness: 400, damping: 30, mass: 0.8 } as const;
+const FOCUS_LENGTH = 25 * 60;
+
+type MemberStatus = "sealed" | "open" | "rest";
+type SquadMember = {
+  id: string;
+  name: string;
+  initials: string;
+  role: string;
+  status: MemberStatus;
+  detail: string;
+};
+
+type Reaction = {
+  id: number;
+  emoji: string;
+  x: number;
+  y: number;
+  dx: number;
+};
+
+const squad: SquadMember[] = [
+  {
+    id: "maya",
+    name: "Maya",
+    initials: "M",
+    role: "Early riser",
+    status: "sealed",
+    detail: "Morning deep work is sealed. Her proof stays inside this private squad.",
+  },
+  {
+    id: "you",
+    name: "You",
+    initials: "Y",
+    role: "Your pact",
+    status: "sealed",
+    detail: "Your personal check-in is ready. Your streak is tracked independently.",
+  },
+  {
+    id: "iman",
+    name: "Iman",
+    initials: "I",
+    role: "Window open",
+    status: "open",
+    detail: "The proof window is open. No public reminders and no pressure.",
+  },
+  {
+    id: "private",
+    name: "Member 04",
+    initials: "•",
+    role: "Private status",
+    status: "rest",
+    detail: "Private rest day. No reason is requested, exposed, or broadcast.",
+  },
+];
+
+const milestones = [
+  {
+    day: 1,
+    number: "01",
+    title: "The Pact",
+    label: "One clear promise",
+    detail: "Choose one habit, invite your people, and make the first promise small enough to keep.",
+    signal: "A promise has a place to begin.",
+    metric: "ONE PROMISE",
+  },
+  {
+    day: 7,
+    number: "07",
+    title: "First Rhythm",
+    label: "A week of returns",
+    detail: "Seven days give you a first honest pattern: what helped, what interrupted you, and how you returned.",
+    signal: "Your first rhythm becomes visible.",
+    metric: "FIRST RHYTHM",
+  },
+  {
+    day: 30,
+    number: "30",
+    title: "Steady Rhythm",
+    label: "Consistency you can see",
+    detail: "A month of check-ins creates a useful record without pretending every day feels effortless.",
+    signal: "Small actions start to add up.",
+    metric: "STEADY RHYTHM",
+  },
+  {
+    day: 90,
+    number: "90",
+    title: "Longer View",
+    label: "A record you earned",
+    detail: "Zoom out and review the pattern you built. Your history belongs to you, not a public scoreboard.",
+    signal: "A longer view, built one return at a time.",
+    metric: "90-DAY ARC",
+  },
+];
+
+function formatClock(date: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kuala_Lumpur",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(date);
 }
 
-function formatClock(value: number) {
+function formatTimer(value: number) {
   const minutes = Math.floor(value / 60).toString().padStart(2, "0");
   const seconds = (value % 60).toString().padStart(2, "0");
   return minutes + ":" + seconds;
 }
 
-function TimelineNode({
-  day,
-  title,
-  detail,
-}: {
-  day: string;
-  title: string;
-  detail: string;
-}) {
-  const [active, setActive] = useState(false);
+function VowlyMark({ size = 34 }: { size?: number }) {
   return (
-    <button
-      type="button"
-      onMouseEnter={() => setActive(true)}
-      onMouseLeave={() => setActive(false)}
-      onFocus={() => setActive(true)}
-      onBlur={() => setActive(false)}
-      onClick={() => setActive((value) => !value)}
-      aria-pressed={active}
-      className="group relative min-w-[150px] flex-1 text-left"
-    >
-      <span className="relative z-10 flex items-center gap-3">
-        <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold transition-all duration-200 " + (active ? "border-emerald-500 bg-emerald-500 text-zinc-950 shadow-[0_0_0_6px_rgba(16,185,129,.10)]" : "border-zinc-300 bg-white text-zinc-500")}>
-          {day}
-        </span>
-        <span>
-          <span className="block text-xs font-semibold text-zinc-900">{title}</span>
-        </span>
-      </span>
-      <span className={"mt-3 block pr-3 text-[10px] leading-5 transition-colors " + (active ? "text-zinc-800" : "text-zinc-500")}>{detail}</span>
-    </button>
+    <svg viewBox="0 0 48 48" width={size} height={size} fill="none" aria-hidden="true">
+      <path d="M24 3.5 41 10v12.2c0 10.4-6.8 17.5-17 22.3C13.8 39.7 7 32.6 7 22.2V10L24 3.5Z" stroke="#10B981" strokeWidth="2.3" strokeLinejoin="round" />
+      <path d="m13.5 24.2 7.1 7.1L35 16.8" stroke="#34D399" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Halo({ status, initials, selected }: { status: MemberStatus; initials: string; selected: boolean }) {
+  return (
+    <span className={"oled-halo " + status + (selected ? " selected" : "")}>
+      <span>{initials}</span>
+    </span>
   );
 }
 
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [clock, setClock] = useState("06:15:00 AM");
   const [checkedIn, setCheckedIn] = useState(false);
-  const [inviteMessage, setInviteMessage] = useState("");
-  const [buddyPreview, setBuddyPreview] = useState(true);
-  const [shieldEnabled, setShieldEnabled] = useState(true);
-  const [timerSeconds, setTimerSeconds] = useState(25 * 60);
+  const [sealClock, setSealClock] = useState("");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [capturedFrame, setCapturedFrame] = useState("");
+  const [flash, setFlash] = useState(false);
+  const [selectedMember, setSelectedMember] = useState("you");
+  const [scrub, setScrub] = useState(100);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [buddyReply, setBuddyReply] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(FOCUS_LENGTH);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [teammateRestDay, setTeammateRestDay] = useState(false);
+  const [shieldEnabled, setShieldEnabled] = useState(true);
+  const [milestoneDay, setMilestoneDay] = useState(1);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const destination = authenticated ? "/dashboard" : "/auth";
+  const activeMember = squad.find((member) => member.id === selectedMember) ?? squad[1];
+  const activeMilestone = milestones.find((item) => item.day === milestoneDay) ?? milestones[0];
+  const timerProgress = ((FOCUS_LENGTH - timerSeconds) / FOCUS_LENGTH) * 100;
 
   useEffect(() => {
     let active = true;
     const updateClock = () => {
-      if (!active) return;
-      setClock(new Intl.DateTimeFormat("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: true,
-      }).format(new Date()));
+      if (active) setClock(formatClock(new Date()));
     };
-    const frame = window.requestAnimationFrame(() => {
-      if (!active) return;
-      setMounted(true);
-      updateClock();
-    });
+    updateClock();
     const interval = window.setInterval(updateClock, 1000);
     const db = createClient();
     void db.auth.getUser().then(({ data }) => {
@@ -104,330 +195,611 @@ export default function Home() {
     });
     return () => {
       active = false;
-      window.cancelAnimationFrame(frame);
       window.clearInterval(interval);
       data.subscription.unsubscribe();
     };
   }, []);
 
   useEffect(() => {
-    if (!mounted || !timerRunning) return;
+    if (!cameraActive || !videoRef.current || !cameraStreamRef.current) return;
+    videoRef.current.srcObject = cameraStreamRef.current;
+    void videoRef.current.play().catch(() => undefined);
+  }, [cameraActive]);
+
+  useEffect(() => {
+    return () => {
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!timerRunning) return;
     const interval = window.setInterval(() => {
-      setTimerSeconds((current) => {
-        if (current <= 1) {
-          setTimerRunning(false);
-          return 0;
-        }
-        return current - 1;
-      });
+      setTimerSeconds((current) => Math.max(0, current - 1));
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [mounted, timerRunning]);
+  }, [timerRunning]);
 
-  function simulateCheckIn() {
+  useEffect(() => {
+    if (timerSeconds === 0) setTimerRunning(false);
+  }, [timerSeconds]);
+
+  async function enableCamera() {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("This browser does not provide camera access. You can still try the local preview shutter.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      });
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = stream;
+      setCameraActive(true);
+    } catch {
+      setCameraError("Camera access was not granted. Nothing was recorded. You can still use the local preview.");
+    }
+  }
+
+  function disableCamera() {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraActive(false);
+  }
+
+  function sealPreview() {
+    let frame = "";
+    const video = videoRef.current;
+    if (cameraActive && video && video.videoWidth > 0 && video.videoHeight > 0) {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        frame = canvas.toDataURL("image/jpeg", 0.88);
+      }
+    }
+    setCapturedFrame(frame);
+    setSealClock(formatClock(new Date()));
     setCheckedIn(true);
+    setScrub(100);
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 180);
   }
 
-  function resetSimulation() {
+  function resetPreview() {
     setCheckedIn(false);
-    setInviteMessage("");
+    setCapturedFrame("");
+    setSealClock("");
+    setScrub(100);
+    setReactions([]);
   }
 
-  function showInviteGuidance() {
-    setInviteMessage("Private invite links are created inside your squad after sign-in.");
-    window.setTimeout(() => setInviteMessage(""), 3600);
+  function addReaction(event: MouseEvent<HTMLDivElement>) {
+    if (!checkedIn) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const emojis = ["🔥", "⚡", "🫡"];
+    const reaction: Reaction = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      emoji: emojis[Math.floor(Math.random() * emojis.length)],
+      x: event.clientX - bounds.left,
+      y: event.clientY - bounds.top,
+      dx: Math.round((Math.random() - 0.5) * 90),
+    };
+    setReactions((current) => [...current, reaction]);
+    window.setTimeout(() => {
+      setReactions((current) => current.filter((item) => item.id !== reaction.id));
+    }, 1050);
+  }
+
+  function simulateRestDay() {
+    setTeammateRestDay(true);
+    setShieldEnabled(true);
   }
 
   return (
-    <main className="vowly-public min-h-screen overflow-hidden bg-[#FAFAFA] text-[#111113]">
-      <div className="border-b border-zinc-200/70 bg-white/70 px-4 py-2 text-center">
-        <p className="telemetry text-[8px] font-bold tracking-[0.13em] text-zinc-600 sm:text-[9px]">
-          <span className="relative mr-2 inline-flex h-2 w-2 align-middle">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
-          VOWLY 1.0 · Now open for private 2 to 4 person squads -&gt;
-        </p>
-      </div>
+    <main className="vowly-oled min-h-screen overflow-x-hidden">
+      <div className="oled-ambient oled-ambient-one" aria-hidden="true" />
+      <div className="oled-ambient oled-ambient-two" aria-hidden="true" />
 
-      <header className="hardware-topbar sticky top-0 z-50 border-b border-zinc-200/70 bg-white/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-4 px-5 sm:px-8">
-          <Link href="/" aria-label="VOWLY home" className="flex items-center gap-2.5">
+      <header className="oled-header sticky top-0 z-50">
+        <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-7">
+          <Link href="/" aria-label="VOWLY home" className="flex shrink-0 items-center gap-2.5">
             <VowlyMark />
-            <span className="font-display text-[19px] font-bold tracking-[-0.04em] text-zinc-950">VOWLY</span>
+            <span className="oled-wordmark">VOWLY</span>
+            <span className="oled-live-pill hidden lg:inline-flex"><span /> PRIVATE 2–4 SQUADS</span>
           </Link>
-          <nav aria-label="Main navigation" className="flex items-center gap-1.5 sm:gap-3">
-            <Link href="/explore" className="hidden min-h-10 items-center rounded-xl px-3 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 sm:inline-flex">
-              Explore Live Vows
-            </Link>
-            <Link href="/auth" className="inline-flex min-h-10 items-center rounded-xl px-3 text-[11px] font-semibold text-zinc-700 transition hover:text-emerald-700">
-              Sign In
-            </Link>
-            <TactileLink href={destination} className="min-h-10 rounded-xl px-4 py-2 text-[10px] sm:text-[11px]">
-              Start a Free Vow <ArrowRight size={14} strokeWidth={1.75} />
-            </TactileLink>
+
+          <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+            <motion.a href="#method" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">Method</motion.a>
+            <motion.a href="#viewfinder" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">Squad Viewfinder</motion.a>
+            <motion.a href="#arc" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">90-Day Arc</motion.a>
           </nav>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/auth" className="oled-signin">Sign In</Link>
+            <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-header-cta">
+              <span className="hidden sm:inline">Start a Free Vow</span>
+              <span className="sm:hidden">Start Vow</span>
+              <ArrowUpRight size={15} />
+            </motion.a>
+          </div>
         </div>
       </header>
 
-      <div className="relative isolate">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-500/10 via-transparent to-transparent" />
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
-          <section className="grid items-center gap-10 pb-16 pt-12 sm:pb-20 sm:pt-16 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[0.88fr_1.12fr] lg:gap-12 lg:py-14">
-            <div className="relative z-10 max-w-[570px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-[9px] font-bold tracking-[0.12em] text-emerald-800">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                </span>
-                PRIVATE 2 TO 4 PERSON SQUADS · ZERO ADS, ZERO PAYWALLS
-              </div>
-              <h1 className="mt-7 max-w-[660px] font-display text-[clamp(3.2rem,6vw,5.4rem)] font-semibold leading-[1.02] tracking-[-0.055em] text-zinc-950">
-                Your habits need a <span className="text-emerald-600">witness.</span>
-              </h1>
-              <p className="mt-6 max-w-[540px] text-sm leading-7 text-zinc-600 sm:text-base sm:leading-8">
-                Keep the promise. Never quit alone. Form a private 2 to 4 person squad, snap live visual proof daily, and protect your personal streak even if a teammate has an off day.
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <TactileLink href={destination} className="min-h-[54px] rounded-xl px-7 text-[13px]">
-                  Start a Free Vow <ArrowRight size={16} />
-                </TactileLink>
-                <Link href="/explore" className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-6 text-[13px] font-semibold text-zinc-800 shadow-[0_4px_16px_rgba(0,0,0,.035)] transition hover:border-emerald-300 hover:bg-emerald-50/40">
-                  <Compass size={16} strokeWidth={1.75} /> Explore Live Feed
-                </Link>
-              </div>
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-semibold text-zinc-500">
-                <span className="inline-flex items-center gap-1.5"><Check size={13} className="text-emerald-600" /> Zero ads</span>
-                <span className="inline-flex items-center gap-1.5"><Check size={13} className="text-emerald-600" /> Zero paywalls</span>
-                <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} className="text-emerald-600" /> Invite-only squads</span>
-              </div>
-              <div className="mt-8 border-t border-zinc-200 pt-5">
-                <p className="max-w-[430px] text-[11px] leading-6 text-zinc-500">
-                  Your squad contains only people you invite and who choose to join. Your schedule stays personal.
-                </p>
-              </div>
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-7">
+        <section className="oled-hero grid items-center gap-12 pb-20 pt-14 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-20">
+          <div className="relative z-10 lg:col-span-5">
+            <div className="oled-eyebrow"><span className="oled-eyebrow-dot" /> ZERO ADS <i /> ZERO PAYWALLS <i /> INVITE-ONLY SQUADS</div>
+            <h1 className="oled-hero-title mt-7">
+              Your habits need a <span>witness.</span>
+            </h1>
+            <p className="oled-hero-copy mt-6">
+              Keep the promise. Never quit alone. Form a private 2 to 4 person squad, snap live visual proof daily, and protect your personal streak even if a teammate has an off day.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-hero-cta">
+                Start a Free Vow <ArrowRight size={17} />
+              </motion.a>
+              <motion.a href="#viewfinder" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-secondary oled-hero-cta">
+                <Camera size={16} /> Try Live Viewfinder
+              </motion.a>
             </div>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <span className="oled-trust"><Check size={14} /> Zero ads</span>
+              <span className="oled-trust"><Check size={14} /> Zero paywalls</span>
+              <span className="oled-trust"><LockKeyhole size={13} /> Invite-only squads</span>
+            </div>
+            <div className="oled-hero-foot mt-9">
+              <span className="oled-hero-foot-mark"><ShieldCheck size={16} /></span>
+              <p>Your progress is personal. Your squad is small. Your off-days stay yours.</p>
+            </div>
+          </div>
 
-            <div className="relative mx-auto w-full max-w-[730px] lg:ml-auto">
-              <div aria-hidden="true" className="absolute -inset-8 -z-10 rounded-[44px] bg-[radial-gradient(ellipse_at_50%_42%,rgba(16,185,129,.14),transparent_68%)] blur-2xl" />
-              <section aria-label="Interactive VOWLY Live Pact Card simulator" className="hardware-module relative overflow-hidden rounded-[30px] p-4 shadow-[0_30px_80px_rgba(0,0,0,.18)] sm:rounded-[34px] sm:p-5">
-                <div aria-hidden="true" className="absolute right-0 top-0 h-48 w-48 rounded-full bg-emerald-400/[0.06] blur-3xl" />
-                <div className="relative flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.10] pb-4">
+          <div className="relative lg:col-span-7" id="viewfinder">
+            <div className="oled-card-glow" aria-hidden="true" />
+            <motion.section
+              aria-label="Interactive VOWLY Live Pact Card preview"
+              className="oled-pact-card relative"
+              whileHover={{ y: -2 }}
+              transition={SPRING}
+            >
+              <div className="oled-pact-head">
+                <div>
+                  <div className="oled-overline"><span className="oled-status-dot" /> PRIVATE PACT <span className="oled-separator">/</span> INTERACTIVE PREVIEW</div>
+                  <h2 className="oled-card-title mt-2">MORNING DEEP WORK</h2>
+                  <p className="oled-subline mt-1">DAY {checkedIn ? "15" : "14"} <span>·</span> KEEP SHOWING UP</p>
+                </div>
+                <div className="oled-clock-box">
+                  <span>LOCAL TIME · MYT</span>
+                  <strong>{clock}</strong>
+                </div>
+              </div>
+
+              <div className="oled-squad-block mt-5">
+                <div className="flex items-center justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2 telemetry text-[8px] font-semibold text-zinc-400 sm:text-[9px]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      PRIVATE PACT
-                    </div>
-                    <h2 className="mt-2 font-display text-xl font-semibold tracking-[-0.035em] text-white sm:text-2xl">VOWLY Live Pact Card</h2>
-                    <p className="mt-1 text-[9px] font-medium tracking-[0.08em] text-zinc-400">
-                      MORNING DEEP WORK · DAY {checkedIn ? "15" : "14"}
-                    </p>
+                    <span className="oled-overline">SQUAD HALO RAIL</span>
+                    <p className="oled-body-strong mt-1">A small circle. A steady rhythm.</p>
                   </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <span className="rounded-full border border-emerald-300/20 bg-emerald-400/[0.08] px-3 py-1.5 telemetry text-[8px] font-semibold text-emerald-200">Interactive Preview</span>
-                    <div className="rounded-xl border border-white/[0.12] bg-white/[0.05] px-3 py-2 text-right">
-                      <p className="telemetry text-[8px] text-zinc-400">LIVE PROOF WINDOW</p>
-                      <p className="mt-1 font-mono text-[13px] font-semibold tabular-nums text-white">{clock}</p>
-                    </div>
-                  </div>
+                  <span className="oled-count-pill"><strong>3</strong> / 4 <span>ACTIVE</span></span>
                 </div>
 
-                <div className="relative mt-5">
+                <div className="oled-halo-rail mt-4" aria-label="Preview squad members. Select a member to inspect their status.">
+                  {squad.map((member) => (
+                    <motion.button
+                      key={member.id}
+                      type="button"
+                      onClick={() => setSelectedMember(member.id)}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.94 }}
+                      transition={SPRING}
+                      aria-label={"Inspect " + member.name + ", " + member.status + " status"}
+                      aria-pressed={selectedMember === member.id}
+                      className={"oled-member-button" + (selectedMember === member.id ? " active" : "")}
+                    >
+                      <Halo status={member.status} initials={member.initials} selected={selectedMember === member.id} />
+                      <span className="oled-member-name">{member.name}</span>
+                      <span className={"oled-member-state " + member.status}>{member.status === "sealed" ? "SEALED" : member.status === "open" ? "WINDOW" : "PRIVATE"}</span>
+                    </motion.button>
+                  ))}
+                </div>
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeMember.id}
+                    className="oled-member-inspect mt-3"
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    transition={{ duration: 0.16 }}
+                  >
+                    <div className="oled-member-inspect-icon"><ShieldCheck size={14} /></div>
+                    <div className="min-w-0">
+                      <p className="oled-inspect-title">{activeMember.name} <span>· {activeMember.role}</span></p>
+                      <p className="oled-inspect-copy">{activeMember.detail}</p>
+                    </div>
+                    <span className={"oled-inspect-dot " + activeMember.status} />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              <div
+                className={"oled-viewfinder mt-5" + (checkedIn ? " sealed" : "")}
+                onClick={addReaction}
+                onKeyDown={(event) => {
+                  if (checkedIn && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const fakeEvent = {
+                      currentTarget: event.currentTarget,
+                      clientX: bounds.left + bounds.width / 2,
+                      clientY: bounds.top + bounds.height / 2,
+                    } as MouseEvent<HTMLDivElement>;
+                    addReaction(fakeEvent);
+                  }
+                }}
+                role={checkedIn ? "button" : undefined}
+                tabIndex={checkedIn ? 0 : undefined}
+                aria-label={checkedIn ? "Sealed proof preview. Tap to send a reaction." : "Proof viewfinder preview"}
+              >
+                <video ref={videoRef} className={"oled-camera-video" + (cameraActive && !capturedFrame ? " visible" : "")} playsInline muted aria-label="Optional live camera preview" />
+                {capturedFrame ? <img src={capturedFrame} alt="Locally captured VOWLY preview frame" className="oled-captured-image" /> : null}
+                <div className="oled-viewfinder-grid" aria-hidden="true" />
+                <div className="oled-focus-reticles" aria-hidden="true" />
+                <div className="oled-viewfinder-top">
+                  <span className="oled-rec-pill"><span /> REC <i /> PROOF READY</span>
+                  <span className="oled-lens-pill">1x</span>
+                </div>
+                <div className="oled-viewfinder-center">
+                  {checkedIn ? (
+                    <motion.div
+                      className="oled-sealed-stamp"
+                      initial={{ opacity: 0, scale: 0.84, rotate: -4 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      transition={SPRING}
+                    >
+                      <span className="oled-sealed-check"><Check size={25} /></span>
+                      <strong>VOW SEALED</strong>
+                      <span>{sealClock}</span>
+                      <small>LOCAL PREVIEW · NOT SUBMITTED</small>
+                    </motion.div>
+                  ) : (
+                    <>
+                      <span className="oled-viewfinder-caption">{cameraActive ? "YOU ARE IN FRAME" : "YOUR WORK. YOUR PROOF."}</span>
+                      <span className="oled-viewfinder-orbit"><span /><span /><span /></span>
+                      <p className="oled-camera-hint">{cameraActive ? "Camera preview stays on this device." : "A private moment. A simple check-in."}</p>
+                    </>
+                  )}
+                </div>
+                <div className="oled-viewfinder-bottom">
+                  <span>{checkedIn ? "FRAME SEALED" : "PROOF FRAME"}</span>
+                  <span>{checkedIn ? "TAP TO REACT" : clock}</span>
+                </div>
+
+                <AnimatePresence>
+                  {flash ? (
+                    <motion.div
+                      className="oled-camera-flash"
+                      initial={{ opacity: 0.96 }}
+                      animate={{ opacity: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18, ease: "linear" }}
+                    />
+                  ) : null}
+                  {reactions.map((reaction) => (
+                    <motion.span
+                      key={reaction.id}
+                      className="oled-reaction"
+                      style={{ left: reaction.x, top: reaction.y }}
+                      initial={{ opacity: 0, scale: 0.35, x: 0, y: 0, rotate: -12 }}
+                      animate={{ opacity: [0, 1, 1, 0], scale: [0.35, 1.28, 1, 0.84], x: reaction.dx, y: -76, rotate: 12 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.92, ease: "easeOut" }}
+                    >
+                      {reaction.emoji}
+                    </motion.span>
+                  ))}
+                </AnimatePresence>
+              </div>
+
+              <div className="oled-camera-controls mt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!cameraActive ? (
+                    <motion.button type="button" onClick={() => void enableCamera()} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-small-control">
+                      <Camera size={13} /> Enable camera
+                    </motion.button>
+                  ) : (
+                    <motion.button type="button" onClick={disableCamera} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-small-control">
+                      <X size={13} /> Turn camera off
+                    </motion.button>
+                  )}
+                  {checkedIn ? (
+                    <motion.button type="button" onClick={resetPreview} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-small-control">
+                      <RotateCcw size={13} /> Reset preview
+                    </motion.button>
+                  ) : null}
+                </div>
+                <motion.button
+                  type="button"
+                  onClick={sealPreview}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.86 }}
+                  transition={SPRING}
+                  aria-label="Capture and seal a local preview frame"
+                  className="oled-shutter-wrap"
+                >
+                  <span className="oled-shutter-ring"><span /></span>
+                  <span className="oled-shutter-label">{checkedIn ? "CAPTURE AGAIN" : "TAP TO SEAL YOUR VOW"}</span>
+                </motion.button>
+                <p className="oled-camera-privacy"><LockKeyhole size={11} /> Preview only. Camera frames stay in this tab and are never uploaded.</p>
+              </div>
+
+              {cameraError ? <p role="status" className="oled-camera-error">{cameraError}</p> : null}
+
+              <div className="oled-scrub-wrap mt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="oled-overline">PROOF WINDOW SCRUB</span>
+                  <span className="oled-scrub-value">{scrub.toString().padStart(2, "0")}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={scrub}
+                  onChange={(event) => setScrub(Number(event.target.value))}
+                  aria-label="Scrub the proof preview progress"
+                  className="oled-scrub mt-2"
+                  style={{ background: "linear-gradient(90deg, #10B981 0%, #34D399 " + scrub + "%, rgba(255,255,255,.12) " + scrub + "%, rgba(255,255,255,.12) 100%)" }}
+                />
+                <div className="mt-1 flex justify-between">
+                  <span className="oled-micro">WINDOW OPEN</span>
+                  <span className="oled-micro">{checkedIn ? "SEALED FRAME" : "LIVE PREVIEW"}</span>
+                </div>
+              </div>
+            </motion.section>
+          </div>
+        </section>
+
+        <section id="method" className="oled-section pb-20 pt-6 sm:pb-24">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="oled-section-kicker">THE VOWLY METHOD</p>
+              <h2 className="oled-section-title mt-3">How VOWLY works.</h2>
+            </div>
+            <p className="oled-section-intro">Less noise around your goals. More proof that you showed up.</p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+            <motion.section className="oled-module md:col-span-5" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+              <div className="oled-module-top">
+                <span className="oled-overline">01 · PRIVATE BY DESIGN</span>
+                <span className="oled-module-icon"><HeartHandshake size={17} /></span>
+              </div>
+              <h3 className="oled-module-title mt-5">Support without the spotlight.</h3>
+              <p className="oled-module-copy mt-2">A weekly buddy can check in one-to-one. Your off-day is not turned into a squad-wide alert or a public explanation.</p>
+
+              <div className="oled-buddy-panel mt-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="oled-overline">WEEKLY BUDDY · PRIVATE</span>
+                  <span className="oled-live-mini"><span /> QUIET CHECK-IN</span>
+                </div>
+                <div className="oled-message-bubble mt-4">
+                  <span className="oled-message-icon"><MessageCircle size={14} /></span>
+                  <div>
+                    <p className="oled-message-text">“You good? No rush, just checking in.”</p>
+                    <p className="oled-micro mt-1">A quiet one-to-one prompt.</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <motion.button
+                    type="button"
+                    onClick={() => setBuddyReply((value) => !value)}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING}
+                    className={"oled-reply-pill" + (buddyReply ? " sent" : "")}
+                    aria-pressed={buddyReply}
+                  >
+                    {buddyReply ? <Check size={13} /> : <ArrowRight size={13} />}
+                    {buddyReply ? "Reply saved · Undo" : "I’m good — back at it"}
+                  </motion.button>
+                  <span className="oled-micro">{buddyReply ? "LOCAL PREVIEW REPLY" : "ONE-TAP REPLY"}</span>
+                </div>
+              </div>
+              <div className="oled-privacy-line mt-4"><LockKeyhole size={13} /> Public Missed-Day Shame Alerts: <strong>OFF</strong></div>
+            </motion.section>
+
+            <motion.section className="oled-module md:col-span-4" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+              <div className="oled-module-top">
+                <span className="oled-overline">02 · SHOW THE WORK</span>
+                <span className="oled-module-icon"><Clock3 size={17} /></span>
+              </div>
+              <h3 className="oled-module-title mt-5">Make room for focus.</h3>
+              <p className="oled-module-copy mt-2">Open a 25-minute focus block. Start, pause, and return without losing your place.</p>
+
+              <div className={"oled-focus-room mt-6" + (timerRunning ? " running" : "")}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="oled-overline">FOCUS ROOM · 25:00</span>
+                  <span className="oled-live-mini"><span /> {timerRunning ? "RUNNING" : timerSeconds === 0 ? "COMPLETE" : "READY"}</span>
+                </div>
+                <div className="oled-focus-dial mt-5" style={{ background: "conic-gradient(#10B981 " + timerProgress + "%, rgba(255,255,255,.08) " + timerProgress + "% 100%)" }}>
+                  <div className="oled-focus-dial-inner">
+                    <span className="oled-micro">TIME LEFT</span>
+                    <strong>{formatTimer(timerSeconds)}</strong>
+                    <span className="oled-micro">{timerRunning ? "STAY WITH IT" : timerSeconds === 0 ? "BLOCK COMPLETE" : "YOUR NEXT BLOCK"}</span>
+                  </div>
+                </div>
+                <div className="mt-5 flex items-center justify-center gap-2">
+                  <motion.button
+                    type="button"
+                    onClick={() => setTimerRunning((value) => !value)}
+                    disabled={timerSeconds === 0}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING}
+                    className="oled-button oled-button-verified min-w-[112px]"
+                  >
+                    {timerRunning ? <Pause size={14} /> : <Play size={14} />}
+                    {timerRunning ? "Pause" : "Start"}
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    onClick={() => { setTimerRunning(false); setTimerSeconds(FOCUS_LENGTH); }}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING}
+                    aria-label="Reset the 25 minute focus timer"
+                    className="oled-icon-button"
+                  >
+                    <RotateCcw size={15} />
+                  </motion.button>
+                </div>
+              </div>
+            </motion.section>
+
+            <motion.section className="oled-module md:col-span-3" whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} transition={SPRING}>
+              <div className="oled-module-top">
+                <span className="oled-overline">03 · RETURN STRONGER</span>
+                <span className="oled-module-icon"><ShieldCheck size={17} /></span>
+              </div>
+              <h3 className="oled-module-title mt-5">Your streak stays yours.</h3>
+              <p className="oled-module-copy mt-2">A teammate’s rest day never erases the progress you earned.</p>
+
+              <div className={"oled-shield-display mt-6" + (shieldEnabled ? " enabled" : "")}>
+                <div className="oled-shield-orb"><ShieldCheck size={29} /></div>
+                <span className="oled-overline mt-3">PERSONAL RECORD</span>
+                <strong>{shieldEnabled ? "14 DAYS" : "14 DAYS"}</strong>
+                <span className={"oled-shield-status" + (shieldEnabled ? " active" : "")}>{shieldEnabled ? "PROTECTED" : "EARNED · SHIELD PAUSED"}</span>
+              </div>
+              <div className="oled-rest-state mt-4">
+                <div>
+                  <span className="oled-micro">TEAMMATE STATUS</span>
+                  <p>{teammateRestDay ? "Rest Day" : "Active today"}</p>
+                </div>
+                <span className={"oled-rest-dot" + (teammateRestDay ? " rest" : "")} />
+              </div>
+              <motion.button
+                type="button"
+                onClick={teammateRestDay ? () => setTeammateRestDay(false) : simulateRestDay}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING}
+                className="oled-button oled-button-secondary w-full mt-3"
+              >
+                {teammateRestDay ? <RotateCcw size={14} /> : <Activity size={14} />}
+                {teammateRestDay ? "Reset teammate status" : "Simulate rest day"}
+              </motion.button>
+              <p className="oled-shield-foot mt-3">{teammateRestDay ? "Rest day detected. Your 14-day personal record remains protected." : "Try a teammate rest day to see your shield respond."}</p>
+            </motion.section>
+          </div>
+        </section>
+
+        <section id="arc" className="oled-arc-section pb-20 sm:pb-24">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="oled-section-kicker">THE LONG GAME</p>
+              <h2 className="oled-section-title mt-3">A promise becomes a pattern.</h2>
+            </div>
+            <p className="oled-section-intro">A 90-day view of the small actions you actually kept.</p>
+          </div>
+
+          <div className="oled-arc-card mt-8">
+            <div className="oled-arc-selector">
+              <LayoutGroup id="vowly-milestones">
+                {milestones.map((item) => (
+                  <motion.button
+                    key={item.day}
+                    type="button"
+                    onClick={() => setMilestoneDay(item.day)}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING}
+                    aria-pressed={milestoneDay === item.day}
+                    className={"oled-milestone" + (milestoneDay === item.day ? " active" : "")}
+                  >
+                    {milestoneDay === item.day ? <motion.span layoutId="milestone-active" className="oled-milestone-active" transition={SPRING} /> : null}
+                    <span className="oled-milestone-number">{item.number}</span>
+                    <span className="oled-milestone-name">{item.title}</span>
+                  </motion.button>
+                ))}
+              </LayoutGroup>
+            </div>
+
+            <div className="oled-arc-track mt-6" aria-label={"Progress preview: day " + milestoneDay + " of 90"}>
+              <motion.div
+                className="oled-arc-progress"
+                animate={{ width: (milestoneDay / 90) * 100 + "%" }}
+                transition={SPRING}
+              />
+              <motion.span
+                className="oled-arc-thumb"
+                animate={{ left: (milestoneDay / 90) * 100 + "%" }}
+                transition={SPRING}
+              />
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeMilestone.day}
+                className="oled-arc-preview mt-8"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+              >
+                <div className="oled-arc-copy">
+                  <span className="oled-overline">DAY {activeMilestone.number} · {activeMilestone.label.toUpperCase()}</span>
+                  <h3>{activeMilestone.signal}</h3>
+                  <p>{activeMilestone.detail}</p>
+                </div>
+                <div className="oled-arc-telemetry">
+                  <div className="oled-arc-telemetry-head">
+                    <span className="oled-overline">CONSISTENCY TELEMETRY</span>
+                    <span className="oled-live-mini"><span /> LIVE PREVIEW</span>
+                  </div>
+                  <div className="oled-arc-big">{activeMilestone.number}<span> / 90</span></div>
+                  <div className="oled-arc-bar">
+                    <motion.span animate={{ width: (milestoneDay / 90) * 100 + "%" }} transition={SPRING} />
+                  </div>
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="telemetry text-[8px] font-semibold text-zinc-400">PRIVATE SQUAD</p>
-                      <p className="mt-1 text-[11px] font-semibold text-white">A small circle. A steady rhythm.</p>
-                    </div>
-                    <span className="rounded-full border border-white/[0.12] bg-white/[0.05] px-3 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-white">{checkedIn ? "4" : "3"} / 4</span>
-                  </div>
-                  <div className="mt-4 flex items-center gap-2" aria-label={checkedIn ? "Four of four preview squad places filled" : "Three of four preview squad places filled"}>
-                    {Array.from({ length: 4 }, (_, index) => (
-                      <span key={index} className={"flex h-9 flex-1 items-center justify-center rounded-xl border " + (index < (checkedIn ? 4 : 3) ? "border-emerald-400/25 bg-emerald-400/[0.08] text-emerald-300" : "border-dashed border-white/20 bg-white/[0.025] text-zinc-500")}>
-                        {index < (checkedIn ? 4 : 3) ? <Check size={14} strokeWidth={1.75} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/20" />}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex items-center gap-3">
-                    <button type="button" onClick={showInviteGuidance} aria-label="Invite someone to your private squad" className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-white/35 text-xl font-light text-zinc-200 transition hover:border-emerald-300/60 hover:bg-emerald-300/[0.08]">+</button>
-                    <button type="button" onClick={showInviteGuidance} aria-label="Invite another person to your private squad" className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-white/35 text-xl font-light text-zinc-200 transition hover:border-emerald-300/60 hover:bg-emerald-300/[0.08]">+</button>
-                    <span className="text-[9px] text-zinc-500">Private invites</span>
+                    <span className="oled-micro">PERSONAL HISTORY</span>
+                    <strong>{activeMilestone.metric}</strong>
                   </div>
                 </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </section>
 
-                <div className="viewfinder-frame relative mt-4 aspect-[4/3] rounded-2xl">
-                  <div className="viewfinder-grid absolute inset-0" aria-hidden="true" />
-                  <div className="viewfinder-brackets" aria-hidden="true" />
-                  <div className="absolute left-4 right-4 top-4 z-10 flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 py-2 telemetry text-[8px] font-bold tracking-[0.12em] text-white/90 backdrop-blur-md">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                      REC · PROOF READY
-                    </span>
-                    <span className="rounded-full border border-white/20 bg-black/35 px-3 py-1.5 font-mono text-[10px] font-semibold text-white backdrop-blur-md">1x</span>
-                  </div>
-                  <div className="absolute inset-x-5 bottom-14 top-16 z-10 flex flex-col items-center justify-center text-center">
-                    {checkedIn ? (
-                      <>
-                        <span className="flex h-16 w-16 items-center justify-center rounded-full border border-emerald-300/40 bg-emerald-400/15 text-emerald-300 shadow-[0_0_40px_rgba(16,185,129,.18)]">
-                          <Check size={34} strokeWidth={2} />
-                        </span>
-                        <p className="mt-4 text-base font-semibold text-white">Proof Verified</p>
-                        <p className="mt-2 font-mono text-[10px] tabular-nums tracking-[0.08em] text-emerald-200">2026-12-06 · 06:59:12</p>
-                        <span className="mt-3 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-1.5 text-[9px] font-bold text-emerald-200">+1 Streak</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-[10px] font-semibold tracking-[0.08em] text-white/75">YOUR WORK. YOUR PROOF.</span>
-                        <button type="button" onClick={simulateCheckIn} aria-label="Preview proof verification" className="mt-6 flex h-[76px] w-[76px] items-center justify-center rounded-full border-[4px] border-white/80 bg-black/35 p-1.5 shadow-[0_0_0_7px_rgba(255,255,255,.08)] transition-transform active:scale-90">
-                          <span className="h-full w-full rounded-full border border-white/35 bg-[#BEF264] shadow-[inset_0_2px_4px_rgba(255,255,255,.5),0_4px_12px_rgba(0,0,0,.25)]" />
-                        </button>
-                        <span className="mt-3 text-[8px] font-semibold tracking-[0.14em] text-white/65">TAP TO SEAL YOUR VOW</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="absolute bottom-3 left-4 right-4 z-10 flex items-center justify-between gap-3 font-mono text-[9px] tabular-nums text-white/70">
-                    <span>{clock}</span>
-                    {checkedIn ? (
-                      <button type="button" onClick={resetSimulation} className="rounded-full border border-white/20 px-3 py-1.5 font-sans text-[9px] font-semibold text-white/85 transition hover:bg-white/10">Reset</button>
-                    ) : (
-                      <span>PROOF FRAME</span>
-                    )}
-                  </div>
-                </div>
+        <section className="oled-final-cta mb-8">
+          <div className="oled-final-glow" aria-hidden="true" />
+          <div className="relative z-10 max-w-[740px]">
+            <p className="oled-section-kicker">KEEP THE PROMISE</p>
+            <h2 className="oled-final-title mt-4">Zero ads. Zero paywalls. Just proof.</h2>
+            <p className="oled-final-copy mt-4">Start with one habit and the people you trust. Your next return does not need to be loud to matter.</p>
+            <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-final-button mt-7">
+              Start Your Vow <ArrowRight size={17} />
+            </motion.a>
+          </div>
+          <div className="oled-final-mark"><VowlyMark size={74} /><span>KEEP<br />YOUR WORD.</span></div>
+        </section>
 
-                {inviteMessage && (
-                  <p role="status" aria-live="polite" className="relative mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.08] px-3 py-2.5 text-[10px] leading-5 text-emerald-200 animate-float-up">
-                    <Copy size={12} className="mr-2 inline" />{inviteMessage}
-                  </p>
-                )}
-              </section>
-            </div>
-          </section>
-
-          <section id="how-it-works" className="pb-16 pt-8 sm:pb-20">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="telemetry text-[9px] font-bold text-emerald-700">THE VOWLY METHOD</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.04em] text-zinc-950 sm:text-4xl">How VOWLY works.</h2>
-              </div>
-              <p className="max-w-[340px] text-xs leading-6 text-zinc-500">Less noise around your goals. More proof that you showed up.</p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-              <section className="surface-card md:col-span-7 rounded-[26px] p-5 sm:p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="telemetry text-[9px] font-semibold text-zinc-500">01 · PRIVATE BY DESIGN</span>
-                  <LockKeyhole size={18} className="text-emerald-600" strokeWidth={1.75} />
-                </div>
-                <h3 className="mt-5 font-display text-2xl font-semibold tracking-[-0.035em] text-zinc-950">Your support stays personal.</h3>
-                <p className="mt-2 max-w-[510px] text-xs leading-6 text-zinc-600">A weekly buddy can check in one-to-one. Your off-day is not turned into a squad-wide alert or a public explanation.</p>
-                <div className="mt-6 grid gap-4 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                  <div>
-                    <div className="flex items-center gap-2 text-emerald-700">
-                      <ShieldCheck size={15} />
-                      <span className="telemetry text-[8px] font-bold">WEEKLY BUDDY · PRIVATE PREVIEW</span>
-                    </div>
-                    {buddyPreview ? (
-                      <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm">
-                        <p className="text-xs font-semibold text-zinc-900">&quot;You good? No rush, just checking in.&quot;</p>
-                        <p className="mt-1 text-[9px] text-zinc-500">A quiet one-to-one prompt.</p>
-                      </div>
-                    ) : (
-                      <p className="mt-3 text-xs text-zinc-500">Private message preview hidden.</p>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-start gap-2 sm:items-end">
-                    <span className="text-[10px] font-semibold text-zinc-700">Public Missed-Day Shame Alerts: OFF</span>
-                    <button type="button" role="switch" aria-checked={buddyPreview} onClick={() => setBuddyPreview((value) => !value)} className={"relative h-7 w-12 rounded-full border transition " + (buddyPreview ? "border-emerald-600 bg-emerald-500" : "border-zinc-300 bg-zinc-200")}>
-                      <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition " + (buddyPreview ? "left-[23px]" : "left-0.5")} />
-                    </button>
-                    <span className="text-[8px] text-zinc-500">{buddyPreview ? "Support preview visible" : "Support preview hidden"}</span>
-                  </div>
-                </div>
-              </section>
-
-              <section className="surface-card md:col-span-5 rounded-[26px] p-5 sm:p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="telemetry text-[9px] font-semibold text-zinc-500">02 · SHOW THE WORK</span>
-                  <Clock3 size={18} className="text-emerald-600" strokeWidth={1.75} />
-                </div>
-                <h3 className="mt-5 font-display text-2xl font-semibold tracking-[-0.035em] text-zinc-950">Make room for focus.</h3>
-                <p className="mt-2 text-xs leading-6 text-zinc-600">Start a shared timer and give the next block your full attention.</p>
-                <div className="hardware-module mt-6 rounded-2xl p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="telemetry text-[8px] text-zinc-400">FOCUS ROOM · PREVIEW</span>
-                    <span className="flex items-center gap-1.5 text-[8px] text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{timerRunning ? "RUNNING" : "READY"}</span>
-                  </div>
-                  <p className="mt-4 text-center font-mono text-5xl font-semibold tabular-nums tracking-[-0.05em] text-white">{formatClock(timerSeconds)}</p>
-                  <div className="mt-4 flex items-center justify-center gap-2">
-                    <button type="button" onClick={() => setTimerRunning((value) => !value)} className="btn-verified min-h-10 min-w-24 rounded-lg px-4 text-[10px]">
-                      {timerRunning ? <Pause size={13} /> : <Play size={13} />}
-                      {timerRunning ? "Pause" : "Play"}
-                    </button>
-                    <button type="button" onClick={() => { setTimerRunning(false); setTimerSeconds(25 * 60); }} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[10px] font-semibold text-zinc-300 transition hover:bg-white/[0.06]">
-                      <RotateCcw size={13} /> Reset
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              <section className="surface-card md:col-span-12 rounded-[26px] p-5 sm:p-7">
-                <div className="grid gap-7 lg:grid-cols-[0.7fr_1.3fr] lg:items-center">
-                  <div>
-                    <div className="flex items-center gap-2 text-emerald-700">
-                      <ShieldCheck size={17} />
-                      <span className="telemetry text-[9px] font-bold">03 · RETURN STRONGER</span>
-                    </div>
-                    <h3 className="mt-4 font-display text-2xl font-semibold tracking-[-0.035em] text-zinc-950">Your streak stays yours.</h3>
-                    <p className="mt-2 max-w-md text-xs leading-6 text-zinc-600">One teammate&apos;s rest day does not erase your own record. Your own commitment has its own schedule, history and return path.</p>
-                    <div className="mt-5 flex items-center gap-3">
-                      <button type="button" role="switch" aria-checked={shieldEnabled} onClick={() => setShieldEnabled((value) => !value)} className={"relative h-7 w-12 rounded-full border transition " + (shieldEnabled ? "border-emerald-600 bg-emerald-500" : "border-zinc-300 bg-zinc-200")}>
-                        <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition " + (shieldEnabled ? "left-[23px]" : "left-0.5")} />
-                      </button>
-                      <span className="text-xs font-semibold text-zinc-800">Personal Shield</span>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700"><ShieldCheck size={20} /></span>
-                        <div>
-                          <p className="text-xs font-semibold text-zinc-900">Personal progress</p>
-                          <p className="mt-1 telemetry text-[8px] text-zinc-500">{shieldEnabled ? "PROGRESS PROTECTED IN THIS PREVIEW" : "PERSONAL HISTORY REMAINS YOURS"}</p>
-                        </div>
-                      </div>
-                      <p className="font-mono text-lg font-bold tabular-nums text-emerald-700">{shieldEnabled ? "14 DAYS PROTECTED" : "14 DAYS EARNED"}</p>
-                    </div>
-                    <div className="mt-5 grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1">
-                      {Array.from({ length: 72 }, (_, index) => <span key={index} className={"aspect-square rounded-[3px] " + (index < 14 ? "bg-emerald-500" : index % 7 === 0 ? "bg-zinc-300" : "bg-white border border-zinc-200")} />)}
-                    </div>
-                    <p className="mt-3 text-[9px] leading-5 text-zinc-500">Your personal history stays private. VOWLY never publishes private rest or absence reasons.</p>
-                  </div>
-                </div>
-              </section>
-            </div>
-          </section>
-
-          <section className="mb-14 rounded-[28px] border border-zinc-200/80 bg-white p-5 shadow-[0_20px_50px_rgba(0,0,0,0.05)] sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="telemetry text-[9px] font-bold text-emerald-700">THE LONG GAME</p>
-                <h2 className="mt-2 font-display text-2xl font-semibold tracking-[-0.04em] text-zinc-950 sm:text-3xl">A promise becomes a pattern.</h2>
-              </div>
-              <TactileLink href={destination} className="min-h-11 rounded-xl px-5 text-xs">Start Your Vow <ArrowRight size={14} /></TactileLink>
-            </div>
-            <div className="relative mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4 sm:gap-4">
-              <div aria-hidden="true" className="absolute left-5 right-5 top-5 hidden h-px bg-gradient-to-r from-emerald-500/70 via-zinc-200 to-emerald-500/30 sm:block" />
-              <TimelineNode day="01" title="The Pact" detail="Choose one promise and bring your people into the loop." />
-              <TimelineNode day="07" title="First Rhythm" detail="A small routine begins to feel familiar." />
-              <TimelineNode day="30" title="Steady Rhythm" detail="A month of honest returns starts to add up." />
-              <TimelineNode day="90" title="Longer View" detail="Look back at the progress you actually earned." />
-            </div>
-          </section>
-
-          <footer className="architectural-footer flex flex-col items-center justify-between gap-2 border-t border-zinc-200 py-6 text-center sm:flex-row sm:text-left">
-            <span>© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</span>
-          </footer>
-        </div>
+        <footer className="oled-footer flex flex-col items-center justify-between gap-4 py-7 sm:flex-row">
+          <Link href="/" aria-label="VOWLY home" className="flex items-center gap-2">
+            <VowlyMark size={24} />
+            <span className="oled-wordmark text-[15px]">VOWLY</span>
+          </Link>
+          <p>© 2026 VOWLY · Keep the promise.</p>
+          <div className="flex items-center gap-4">
+            <Link href="/auth" className="oled-footer-link">Sign in</Link>
+            <Link href="/explore" className="oled-footer-link">Explore</Link>
+          </div>
+        </footer>
       </div>
     </main>
   );

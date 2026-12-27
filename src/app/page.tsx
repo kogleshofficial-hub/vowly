@@ -175,7 +175,6 @@ export default function Home() {
   const [timerSeconds, setTimerSeconds] = useState(FOCUS_LENGTH);
   const [timerRunning, setTimerRunning] = useState(false);
   const [teammateRestDay, setTeammateRestDay] = useState(false);
-  const [shieldEnabled, setShieldEnabled] = useState(true);
   const [milestoneDay, setMilestoneDay] = useState(1);
   const [selectedProofDay, setSelectedProofDay] = useState(1);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -335,7 +334,6 @@ export default function Home() {
 
   function simulateRestDay() {
     setTeammateRestDay(true);
-    setShieldEnabled(true);
   }
 
   function lockVow(event: FormEvent<HTMLFormElement>) {
@@ -726,26 +724,15 @@ export default function Home() {
               <div className={"oled-shield-display mt-6" + (shieldEnabled ? " enabled" : "")}>
                 <div className="oled-shield-orb"><ShieldCheck size={29} /></div>
                 <span className="oled-overline mt-3">PERSONAL RECORD</span>
-                <strong>{shieldEnabled ? "14 DAYS" : "14 DAYS"}</strong>
-                <span className={"oled-shield-status" + (shieldEnabled ? " active" : "")}>{shieldEnabled ? "PROTECTED" : "EARNED · SHIELD PAUSED"}</span>
+                <strong>14 DAYS</strong>
+                <span className="oled-shield-status active">PROTECTED</span>
               </div>
               <div className="oled-shield-toggle-row mt-3">
                 <div>
                   <span className="oled-micro">PERSONAL STREAK SHIELD</span>
-                  <p>{shieldEnabled ? "Protection is active" : "Protection is paused"}</p>
+                  <p>ACTIVE · YOUR RECORD IS YOURS</p>
                 </div>
-                <motion.button
-                  type="button"
-                  role="switch"
-                  aria-checked={shieldEnabled}
-                  aria-label="Toggle personal streak shield"
-                  onClick={() => setShieldEnabled((value) => !value)}
-                  whileTap={{ scale: 0.94 }}
-                  transition={SPRING}
-                  className={"oled-switch" + (shieldEnabled ? " on" : "")}
-                >
-                  <span />
-                </motion.button>
+                <span className="oled-shield-status active">ACTIVE</span>
               </div>
               <div className="oled-rest-state mt-4">
                 <div>

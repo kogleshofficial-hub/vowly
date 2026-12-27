@@ -721,7 +721,7 @@ export default function Home() {
               <h3 className="oled-module-title mt-5">Your streak stays yours.</h3>
               <p className="oled-module-copy mt-2">A teammate’s rest day never erases the progress you earned.</p>
 
-              <div className={"oled-shield-display mt-6" + (shieldEnabled ? " enabled" : "")}>
+              <div className="oled-shield-display mt-6 enabled">
                 <div className="oled-shield-orb"><ShieldCheck size={29} /></div>
                 <span className="oled-overline mt-3">PERSONAL RECORD</span>
                 <strong>14 DAYS</strong>

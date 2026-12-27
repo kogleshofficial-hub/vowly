@@ -12,6 +12,9 @@ import {
   HeartHandshake,
   LockKeyhole,
   MessageCircle,
+  Moon,
+  Sun,
+  Timer,
   Pause,
   Play,
   RotateCcw,
@@ -23,8 +26,10 @@ import { createClient } from "@/lib/supabase/client";
 
 const SPRING = { type: "spring", stiffness: 400, damping: 30, mass: 0.8 } as const;
 const FOCUS_LENGTH = 25 * 60;
+const focusPresets = [25, 45, 60] as const;
+const habitPlaceholders = ["06:15 AM Deep Work", "Read 20 pages before bed", "45 min Zone 2 Run"];
 
-type MemberStatus = "sealed" | "open" | "rest";
+type MemberStatus = "sealed" | "open" | "focus" | "rest";
 type SquadMember = {
   id: string;
   name: string;
@@ -47,7 +52,7 @@ const squad: SquadMember[] = [
     id: "maya",
     name: "Maya",
     initials: "M",
-    role: "Early riser",
+    role: "SEALED · 05:48 AM",
     status: "sealed",
     detail: "Morning deep work is sealed. Her proof stays inside this private squad.",
   },
@@ -55,17 +60,17 @@ const squad: SquadMember[] = [
     id: "you",
     name: "You",
     initials: "Y",
-    role: "Your pact",
-    status: "sealed",
-    detail: "Your personal check-in is ready. Your streak is tracked independently.",
+    role: "Your turn",
+    status: "open",
+    detail: "Your proof window is open. Capture a local preview when you are ready; your personal streak remains independent.",
   },
   {
     id: "iman",
     name: "Iman",
     initials: "I",
-    role: "Window open",
-    status: "open",
-    detail: "The proof window is open. No public reminders and no pressure.",
+    role: "Focus block live",
+    status: "focus",
+    detail: "A focus block is running, with 14 minutes left. The squad can see the focus state without seeing a missed-day alert.",
   },
   {
     id: "private",
@@ -151,6 +156,10 @@ function Halo({ status, initials, selected }: { status: MemberStatus; initials: 
 
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
+  const [habitInput, setHabitInput] = useState("");
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [vowModalOpen, setVowModalOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [clock, setClock] = useState("06:15:00 AM");
   const [checkedIn, setCheckedIn] = useState(false);
   const [sealClock, setSealClock] = useState("");
@@ -161,18 +170,23 @@ export default function Home() {
   const [selectedMember, setSelectedMember] = useState("you");
   const [scrub, setScrub] = useState(100);
   const [reactions, setReactions] = useState<Reaction[]>([]);
-  const [buddyReply, setBuddyReply] = useState(false);
+  const [buddyReply, setBuddyReply] = useState<"back" | "rest" | "">("");
+  const [mayaReaction, setMayaReaction] = useState("");
+  const [timerPreset, setTimerPreset] = useState<number>(25);
   const [timerSeconds, setTimerSeconds] = useState(FOCUS_LENGTH);
   const [timerRunning, setTimerRunning] = useState(false);
   const [teammateRestDay, setTeammateRestDay] = useState(false);
   const [shieldEnabled, setShieldEnabled] = useState(true);
   const [milestoneDay, setMilestoneDay] = useState(1);
+  const [selectedProofDay, setSelectedProofDay] = useState(1);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const destination = authenticated ? "/dashboard" : "/auth";
-  const activeMember = squad.find((member) => member.id === selectedMember) ?? squad[1];
+  const activeMemberBase = squad.find((member) => member.id === selectedMember) ?? squad[1];
+  const activeMember = activeMemberBase.id === "you" && checkedIn ? { ...activeMemberBase, status: "sealed" as const } : activeMemberBase;
   const activeMilestone = milestones.find((item) => item.day === milestoneDay) ?? milestones[0];
-  const timerProgress = ((FOCUS_LENGTH - timerSeconds) / FOCUS_LENGTH) * 100;
+  const timerProgress = ((timerPreset * 60 - timerSeconds) / (timerPreset * 60)) * 100;
+  const displayedHabit = habitInput.trim() || "MORNING DEEP WORK";
 
   useEffect(() => {
     let active = true;
@@ -194,6 +208,21 @@ export default function Home() {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (habitInput.trim()) return;
+    const interval = window.setInterval(() => setPlaceholderIndex((current) => (current + 1) % habitPlaceholders.length), 3200);
+    return () => window.clearInterval(interval);
+  }, [habitInput]);
+
+  useEffect(() => {
+    if (!vowModalOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setVowModalOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [vowModalOpen]);
 
   useEffect(() => {
     if (!cameraActive || !videoRef.current || !cameraStreamRef.current) return;
@@ -243,6 +272,10 @@ export default function Home() {
   }
 
   function sealPreview() {
+    if (!cameraActive || !videoRef.current || videoRef.current.videoWidth === 0) {
+      setCameraError("Enable the live camera and wait for the preview before sealing. This frame is only a local preview and is never submitted.");
+      return;
+    }
     let frame = "";
     const video = videoRef.current;
     if (cameraActive && video && video.videoWidth > 0 && video.videoHeight > 0) {
@@ -255,10 +288,19 @@ export default function Home() {
         frame = canvas.toDataURL("image/jpeg", 0.88);
       }
     }
+    if (!frame) {
+      setCameraError("The camera frame was not ready. Try again when the preview is visible.");
+      return;
+    }
     setCapturedFrame(frame);
     setSealClock(formatClock(new Date()));
     setCheckedIn(true);
     setScrub(100);
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraActive(false);
+    setCameraError("");
+    navigator.vibrate?.(25);
     setFlash(true);
     window.setTimeout(() => setFlash(false), 180);
   }
@@ -297,13 +339,20 @@ export default function Home() {
     setShieldEnabled(true);
   }
 
+  function lockVow(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = habitInput.trim() || "MORNING DEEP WORK";
+    setHabitInput(title);
+    setVowModalOpen(true);
+  }
+
   return (
-    <main className="vowly-oled min-h-screen overflow-x-hidden">
+    <main className="vowly-oled min-h-screen overflow-x-hidden" data-theme={theme}>
       <div className="oled-ambient oled-ambient-one" aria-hidden="true" />
       <div className="oled-ambient oled-ambient-two" aria-hidden="true" />
 
       <header className="oled-header sticky top-0 z-50">
-        <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-7">
+        <div className="mx-auto flex h-[64px] max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-7">
           <Link href="/" aria-label="VOWLY home" className="flex shrink-0 items-center gap-2.5">
             <VowlyMark />
             <span className="oled-wordmark">VOWLY</span>
@@ -313,10 +362,12 @@ export default function Home() {
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
             <motion.a href="#method" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">Method</motion.a>
             <motion.a href="#viewfinder" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">Squad Viewfinder</motion.a>
+            <motion.a href="#focus-room" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">Focus Room</motion.a>
             <motion.a href="#arc" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-nav-link">90-Day Arc</motion.a>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} className="oled-theme-toggle" aria-label={"Switch to " + (theme === "dark" ? "light" : "dark") + " mode"} title={"Switch to " + (theme === "dark" ? "light" : "dark") + " mode"}>{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}</button>
             <Link href="/auth" className="oled-signin">Sign In</Link>
             <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-header-cta">
               <span className="hidden sm:inline">Start a Free Vow</span>
@@ -335,16 +386,16 @@ export default function Home() {
               Your habits need a <span>witness.</span>
             </h1>
             <p className="oled-hero-copy mt-6">
-              Keep the promise. Never quit alone. Form a private 2 to 4 person squad, snap live visual proof daily, and protect your personal streak even if a teammate has an off day.
+              Keep the promise. Never quit alone. Form a private 2 to 4 person squad, snap live visual proof daily, and protect your personal streak even if a teammate takes a rest day.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-hero-cta">
-                Start a Free Vow <ArrowRight size={17} />
-              </motion.a>
-              <motion.a href="#viewfinder" whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-secondary oled-hero-cta">
-                <Camera size={16} /> Try Live Viewfinder
-              </motion.a>
-            </div>
+            <form onSubmit={lockVow} className="oled-pact-creator mt-8">
+              <label htmlFor="vowly-habit-input" className="oled-overline">START WITH ONE CLEAR PROMISE</label>
+              <div className="oled-pact-input-row mt-3">
+                <input id="vowly-habit-input" value={habitInput} onChange={(event) => setHabitInput(event.target.value)} maxLength={72} placeholder={habitPlaceholders[placeholderIndex]} aria-label="Name the habit you want to commit to" />
+                <button type="submit" className="oled-lock-button">Lock My Vow <ArrowRight size={15} /></button>
+              </div>
+              <p className="oled-creator-note">Your vow appears in the live preview first. Sign in only when you are ready to save it.</p>
+            </form>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="oled-trust"><Check size={14} /> Zero ads</span>
               <span className="oled-trust"><Check size={14} /> Zero paywalls</span>
@@ -367,7 +418,7 @@ export default function Home() {
               <div className="oled-pact-head">
                 <div>
                   <div className="oled-overline"><span className="oled-status-dot" /> PRIVATE PACT <span className="oled-separator">/</span> INTERACTIVE PREVIEW</div>
-                  <h2 className="oled-card-title mt-2">MORNING DEEP WORK</h2>
+                  <h2 className="oled-card-title mt-2">{displayedHabit.toUpperCase()}</h2>
                   <p className="oled-subline mt-1">DAY {checkedIn ? "15" : "14"} <span>·</span> KEEP SHOWING UP</p>
                 </div>
                 <div className="oled-clock-box">
@@ -386,7 +437,9 @@ export default function Home() {
                 </div>
 
                 <div className="oled-halo-rail mt-4" aria-label="Preview squad members. Select a member to inspect their status.">
-                  {squad.map((member) => (
+                  {squad.map((member) => {
+                    const memberStatus: MemberStatus = member.id === "you" && checkedIn ? "sealed" : member.status;
+                    return (
                     <motion.button
                       key={member.id}
                       type="button"
@@ -394,15 +447,16 @@ export default function Home() {
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.94 }}
                       transition={SPRING}
-                      aria-label={"Inspect " + member.name + ", " + member.status + " status"}
+                      aria-label={"Inspect " + member.name + ", " + memberStatus + " status"}
                       aria-pressed={selectedMember === member.id}
                       className={"oled-member-button" + (selectedMember === member.id ? " active" : "")}
                     >
-                      <Halo status={member.status} initials={member.initials} selected={selectedMember === member.id} />
+                      <Halo status={memberStatus} initials={member.initials} selected={selectedMember === member.id} />
                       <span className="oled-member-name">{member.name}</span>
-                      <span className={"oled-member-state " + member.status}>{member.status === "sealed" ? "SEALED" : member.status === "open" ? "WINDOW" : "PRIVATE"}</span>
+                      <span className={"oled-member-state " + memberStatus}>{memberStatus === "sealed" ? (member.id === "maya" ? "05:48 AM" : "SEALED") : memberStatus === "open" ? "YOUR TURN" : memberStatus === "focus" ? "14M LEFT" : "REST · PRIVATE"}</span>
                     </motion.button>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -419,6 +473,7 @@ export default function Home() {
                       <p className="oled-inspect-title">{activeMember.name} <span>· {activeMember.role}</span></p>
                       <p className="oled-inspect-copy">{activeMember.detail}</p>
                     </div>
+                    {activeMember.id === "maya" ? <div className="oled-quick-reactions" aria-label="Send Maya a quick reaction preview">{["🔥", "🫡", "👏"].map((emoji) => <button key={emoji} type="button" onClick={() => setMayaReaction(emoji)} aria-label={"React with " + emoji} aria-pressed={mayaReaction === emoji}>{emoji}</button>)}{mayaReaction ? <span>PREVIEW SENT</span> : null}</div> : null}
                     <span className={"oled-inspect-dot " + activeMember.status} />
                   </motion.div>
                 </AnimatePresence>
@@ -594,21 +649,11 @@ export default function Home() {
                     <p className="oled-micro mt-1">A quiet one-to-one prompt.</p>
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <motion.button
-                    type="button"
-                    onClick={() => setBuddyReply((value) => !value)}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.96 }}
-                    transition={SPRING}
-                    className={"oled-reply-pill" + (buddyReply ? " sent" : "")}
-                    aria-pressed={buddyReply}
-                  >
-                    {buddyReply ? <Check size={13} /> : <ArrowRight size={13} />}
-                    {buddyReply ? "Reply saved · Undo" : "I’m good — back at it"}
-                  </motion.button>
-                  <span className="oled-micro">{buddyReply ? "LOCAL PREVIEW REPLY" : "ONE-TAP REPLY"}</span>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <motion.button type="button" onClick={() => setBuddyReply(buddyReply === "back" ? "" : "back")} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className={"oled-reply-pill" + (buddyReply === "back" ? " sent" : "")} aria-pressed={buddyReply === "back"}>{buddyReply === "back" ? <Check size={13} /> : <ArrowRight size={13} />}I’m good — back at it</motion.button>
+                  <motion.button type="button" onClick={() => setBuddyReply(buddyReply === "rest" ? "" : "rest")} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className={"oled-reply-pill" + (buddyReply === "rest" ? " sent" : "")} aria-pressed={buddyReply === "rest"}>{buddyReply === "rest" ? <Check size={13} /> : <ArrowRight size={13} />}Taking a planned rest day</motion.button>
                 </div>
+                <p className="oled-micro mt-2">{buddyReply ? "LOCAL PREVIEW REPLY SELECTED" : "ONE-TO-ONE · NO SQUAD-WIDE ALERT"}</p>
               </div>
               <div className="oled-privacy-line mt-4"><LockKeyhole size={13} /> Public Missed-Day Shame Alerts: <strong>OFF</strong></div>
             </motion.section>
@@ -625,16 +670,17 @@ export default function Home() {
               <h3 className="oled-module-title mt-5">Make room for focus.</h3>
               <p className="oled-module-copy mt-2">Open a 25-minute focus block. Start, pause, and return without losing your place.</p>
 
-              <div className={"oled-focus-room mt-6" + (timerRunning ? " running" : "")}>
+              <div id="focus-room" className={"oled-focus-room mt-6" + (timerRunning ? " running" : "")}>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="oled-overline">FOCUS ROOM · 25:00</span>
+                  <span className="oled-overline">FOCUS ROOM · {timerPreset}:00</span>
                   <span className="oled-live-mini"><span /> {timerRunning ? "RUNNING" : timerSeconds === 0 ? "COMPLETE" : "READY"}</span>
                 </div>
+                <div className="oled-timer-presets" role="group" aria-label="Choose a focus block length">{focusPresets.map((preset) => <button key={preset} type="button" onClick={() => { setTimerRunning(false); setTimerPreset(preset); setTimerSeconds(preset * 60); }} aria-pressed={timerPreset === preset}>{preset}:00</button>)}</div>
                 <div className="oled-focus-dial mt-5" style={{ background: "conic-gradient(#10B981 " + timerProgress + "%, rgba(255,255,255,.08) " + timerProgress + "% 100%)" }}>
                   <div className="oled-focus-dial-inner">
                     <span className="oled-micro">TIME LEFT</span>
                     <strong>{formatTimer(timerSeconds)}</strong>
-                    <span className="oled-micro">{timerRunning ? "STAY WITH IT" : timerSeconds === 0 ? "BLOCK COMPLETE" : "YOUR NEXT BLOCK"}</span>
+                    <span className="oled-micro">{timerRunning ? "IN FOCUS · SQUAD CAN SEE YOU’RE WORKING" : timerSeconds === 0 ? "BLOCK COMPLETE" : "YOUR NEXT BLOCK"}</span>
                   </div>
                 </div>
                 <div className="mt-5 flex items-center justify-center gap-2">
@@ -645,6 +691,7 @@ export default function Home() {
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.96 }}
                     transition={SPRING}
+                    aria-keyshortcuts="Space"
                     className="oled-button oled-button-verified min-w-[112px]"
                   >
                     {timerRunning ? <Pause size={14} /> : <Play size={14} />}
@@ -704,7 +751,7 @@ export default function Home() {
               <div className="oled-rest-state mt-4">
                 <div>
                   <span className="oled-micro">TEAMMATE STATUS</span>
-                  <p>{teammateRestDay ? "Rest Day" : "Active today"}</p>
+                  <p>{teammateRestDay ? "Iman · Rest Day (Private)" : "Iman · Active today"}</p>
                 </div>
                 <span className={"oled-rest-dot" + (teammateRestDay ? " rest" : "")} />
               </div>
@@ -717,9 +764,9 @@ export default function Home() {
                 className="oled-button oled-button-secondary w-full mt-3"
               >
                 {teammateRestDay ? <RotateCcw size={14} /> : <Activity size={14} />}
-                {teammateRestDay ? "Reset teammate status" : "Simulate rest day"}
+                {teammateRestDay ? "Reset teammate status" : "Simulate Teammate Rest Day"}
               </motion.button>
-              <p className="oled-shield-foot mt-3">{teammateRestDay ? "Rest day detected. Your 14-day personal record remains protected." : "Try a teammate rest day to see your shield respond."}</p>
+              <p className="oled-shield-foot mt-3">{teammateRestDay ? "Iman took a rest day. Your 14-day streak remains 100% intact." : "Try a teammate rest day to see your shield respond."}</p>
             </motion.section>
           </div>
         </section>
@@ -740,7 +787,7 @@ export default function Home() {
                   <motion.button
                     key={item.day}
                     type="button"
-                    onClick={() => setMilestoneDay(item.day)}
+                    onClick={() => { setMilestoneDay(item.day); setSelectedProofDay(item.day); }}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.96 }}
                     transition={SPRING}
@@ -767,6 +814,21 @@ export default function Home() {
                 transition={SPRING}
               />
             </div>
+
+            <section className="oled-proof-grid-wrap mt-7" aria-label="Interactive 90 day proof grid">
+              <div className="oled-proof-grid-heading"><div><span className="oled-overline">90-DAY PROOF GRID</span><p>One square. One day. Your record stays yours.</p></div><span className="oled-grid-legend"><i className="sealed" /> SEALED <i className="rest" /> REST · PRIVATE <i className="today" /> CURRENT</span></div>
+              <div className="oled-proof-grid mt-4">
+                {Array.from({ length: 90 }, (_, index) => {
+                  const day = index + 1;
+                  const plannedRestDays = [5, 12, 19, 26, 38, 47, 58, 71, 82];
+                  const status = day > milestoneDay ? "upcoming" : day === milestoneDay ? "today" : plannedRestDays.includes(day) ? "rest" : "sealed";
+                  const detail = status === "sealed" ? "SEALED · 06:15 AM" : status === "rest" ? "REST DAY · PRIVATE" : status === "today" ? "WINDOW OPEN · YOUR TURN" : "NOT STARTED";
+                  return <button key={day} type="button" className={"oled-proof-day " + status + (selectedProofDay === day ? " selected" : "")} onClick={() => setSelectedProofDay(day)} title={"Day " + day + " · " + detail} aria-label={"Day " + day + ": " + detail} aria-pressed={selectedProofDay === day}><span className="sr-only">Day {day}</span></button>;
+                })}
+              </div>
+              <p className="oled-proof-grid-detail" aria-live="polite"><strong>DAY {selectedProofDay.toString().padStart(2, "0")}</strong><span>{selectedProofDay > milestoneDay ? "Not started in this preview" : selectedProofDay === milestoneDay ? "Your current proof window is open" : [5, 12, 19, 26, 38, 47, 58, 71, 82].includes(selectedProofDay) ? "Planned rest day · private" : "Sealed · 06:15 AM"}</span></p>
+              <p className="oled-micro mt-2">ILLUSTRATIVE PRODUCT PREVIEW · NOT ACCOUNT HISTORY</p>
+            </section>
 
             <AnimatePresence mode="wait">
               <motion.div
@@ -804,8 +866,8 @@ export default function Home() {
         <section className="oled-final-cta mb-8">
           <div className="oled-final-glow" aria-hidden="true" />
           <div className="relative z-10 max-w-[740px]">
-            <p className="oled-section-kicker">KEEP THE PROMISE</p>
-            <h2 className="oled-final-title mt-4">Zero ads. Zero paywalls. Just proof.</h2>
+            <p className="oled-section-kicker">ZERO ADS · ZERO PAYWALLS · JUST PROOF</p>
+            <h2 className="oled-final-title mt-4">Keep your word.</h2>
             <p className="oled-final-copy mt-4">Start with one habit and the people you trust. Your next return does not need to be loud to matter.</p>
             <motion.a href={destination} whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={SPRING} className="oled-button oled-button-primary oled-final-button mt-7">
               Start Your Vow <ArrowRight size={17} />
@@ -819,13 +881,26 @@ export default function Home() {
             <VowlyMark size={24} />
             <span className="oled-wordmark text-[15px]">VOWLY</span>
           </Link>
-          <p>© 2026 VOWLY · Keep the promise.</p>
+          <p>VOWLY · Keep the promise. <span>Privacy-first camera architecture</span> · © 2026 VOWLY</p>
           <div className="flex items-center gap-4">
             <Link href="/auth" className="oled-footer-link">Sign in</Link>
             <Link href="/explore" className="oled-footer-link">Explore</Link>
           </div>
         </footer>
       </div>
+      {vowModalOpen ? <div className="oled-modal-backdrop" onClick={() => setVowModalOpen(false)}>
+        <section className="oled-vow-modal" role="dialog" aria-modal="true" aria-labelledby="vow-modal-title" onClick={(event) => event.stopPropagation()}>
+          <button type="button" className="oled-modal-close" onClick={() => setVowModalOpen(false)} aria-label="Close vow setup"><X size={18} /></button>
+          <span className="oled-modal-icon"><ShieldCheck size={22} /></span>
+          <p className="oled-section-kicker mt-5">YOUR FIRST PROMISE</p>
+          <h2 id="vow-modal-title">Your vow is ready.</h2>
+          <p className="oled-modal-copy">You named the habit. Sign in to save it to your private account, set its proof window, and create an invite link for the people you trust.</p>
+          <div className="oled-modal-vow"><span className="oled-overline">YOUR VOW</span><strong>{displayedHabit}</strong></div>
+          <Link href={destination} className="oled-button oled-button-primary oled-modal-continue">Continue to {authenticated ? "your dashboard" : "sign in"} <ArrowRight size={16} /></Link>
+          <p className="oled-modal-foot">No sample invite link is generated. Your real squad link is created after sign-in.</p>
+          <button type="button" className="oled-modal-edit" onClick={() => setVowModalOpen(false)}>Keep editing</button>
+        </section>
+      </div> : null}
     </main>
   );
 }

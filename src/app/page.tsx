@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -14,7 +14,6 @@ import {
   MessageCircle,
   Moon,
   Sun,
-  Timer,
   Pause,
   Play,
   RotateCcw,
@@ -339,7 +338,7 @@ export default function Home() {
     setShieldEnabled(true);
   }
 
-  function lockVow(event: React.FormEvent<HTMLFormElement>) {
+  function lockVow(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = habitInput.trim() || "MORNING DEEP WORK";
     setHabitInput(title);

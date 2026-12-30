@@ -425,7 +425,7 @@ export default function Home() {
           </section>
 
           <footer className="architectural-footer flex flex-col items-center justify-between gap-2 border-t border-zinc-200 py-6 text-center sm:flex-row sm:text-left">
-            <span>© 2026 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</span>
+            <span>© 2027 VOWLY · Prove Your Word · Zero ads. Zero paywalls. Just proof.</span>
           </footer>
         </div>
       </div>

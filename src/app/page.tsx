@@ -867,7 +867,7 @@ export default function Home() {
             <VowlyMark size={24} />
             <span className="oled-wordmark text-[15px]">VOWLY</span>
           </Link>
-          <p>VOWLY · Keep the promise. <span>Privacy-first camera architecture</span> · © 2026 VOWLY</p>
+          <p>VOWLY · Keep the promise. <span>Privacy-first camera architecture</span> · © 2027 VOWLY</p>
           <div className="flex items-center gap-4">
             <Link href="/auth" className="oled-footer-link">Sign in</Link>
             <Link href="/explore" className="oled-footer-link">Explore</Link>
